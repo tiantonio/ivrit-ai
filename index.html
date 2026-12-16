@@ -149,10 +149,12 @@
     .dialog-line {
       padding: 12px;
       border-bottom: 1px solid var(--border);
+      border-radius: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      transition: background 0.2s;
     }
     .dialog-line:last-child { border-bottom: none; }
     .muted { color: var(--muted); font-size: 0.88rem; }
@@ -285,6 +287,7 @@
   let cardIndex = 0;
   let showNikud = true;
   let slowSpeech = false;
+  let isPlayingDialog = false;
   let dictationTarget = null;
   let progress = JSON.parse(localStorage.getItem('ivrit_progress') || '{}');
 
@@ -360,7 +363,16 @@
     sel.onchange = (e) => loadLesson(Number(e.target.value));
   }
 
+  function stopDialogPlayback() {
+    isPlayingDialog = false;
+    window.speechSynthesis.cancel();
+    const btn = document.getElementById('playAllDialogBtn');
+    if (btn) btn.textContent = '▶️ Ouvir Tudo';
+    document.querySelectorAll('.dialog-line').forEach(el => el.style.background = '');
+  }
+
   function loadLesson(id) {
+    stopDialogPlayback();
     currentLessonId = id;
     cardIndex = 0;
     renderCard();
@@ -371,11 +383,11 @@
 
   // --- TTS ÁUDIO NATIVO HE-IL ---
   function speakHebrew(text) {
+    stopDialogPlayback();
     if (!('speechSynthesis' in window)) {
       alert('Seu navegador não suporta síntese de voz.');
       return;
     }
-    window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'he-IL';
     utter.rate = slowSpeech ? 0.65 : 0.95;
@@ -436,6 +448,50 @@
       </div>
     `).join('');
   }
+
+  document.getElementById('playAllDialogBtn').onclick = () => {
+    if (isPlayingDialog) {
+      stopDialogPlayback();
+      return;
+    }
+
+    const lines = lessons[currentLessonId].dialogo || [];
+    if (!lines.length || !('speechSynthesis' in window)) return;
+
+    isPlayingDialog = true;
+    const btn = document.getElementById('playAllDialogBtn');
+    btn.textContent = '⏹️ Parar';
+    let idx = 0;
+
+    function playNextLine() {
+      if (!isPlayingDialog || idx >= lines.length) {
+        stopDialogPlayback();
+        return;
+      }
+
+      const lineEls = document.querySelectorAll('.dialog-line');
+      lineEls.forEach(el => el.style.background = '');
+      if (lineEls[idx]) lineEls[idx].style.background = 'rgba(59, 130, 246, 0.18)';
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(lines[idx].hebraico_limpo);
+      utter.lang = 'he-IL';
+      utter.rate = slowSpeech ? 0.65 : 0.95;
+      const voices = window.speechSynthesis.getVoices();
+      const heVoice = voices.find(v => v.lang.toLowerCase().includes('he'));
+      if (heVoice) utter.voice = heVoice;
+
+      utter.onend = () => {
+        idx++;
+        if (isPlayingDialog) setTimeout(playNextLine, 450);
+      };
+      utter.onerror = () => stopDialogPlayback();
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    playNextLine();
+  };
 
   // --- CALIGRAFIA (CANVAS) ---
   let ctx, drawing = false;
@@ -571,6 +627,7 @@
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.onclick = () => {
+      stopDialogPlayback();
       document.querySelectorAll('.tab-btn, .panel').forEach(el => el.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById(btn.dataset.tab).classList.add('active');
