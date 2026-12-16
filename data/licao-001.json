@@ -1,0 +1,144 @@
+{
+  "licao_id": 1,
+  "titulo": "Primeiros sons e o cumprimento mais famoso de Israel",
+  "nivel": "A0",
+  "letras_foco": [
+    {
+      "letra": "ש",
+      "nome": "Shin",
+      "som": "x (como em 'chá'); com o ponto à esquerda (שׂ) vira Sin e soa 's'",
+      "sofit": null,
+      "dica_escrita": "Três braços subindo de uma base, como uma coroa; o ponto no alto à direita indica o som 'x'. Na cursiva, parece um 'e' latino arredondado"
+    },
+    {
+      "letra": "ל",
+      "nome": "Lamed",
+      "som": "l",
+      "sofit": null,
+      "dica_escrita": "Única letra que ultrapassa a linha superior: uma antena sobe e desce em ângulo. Na cursiva, lembra um 'J' com laço"
+    },
+    {
+      "letra": "מ",
+      "nome": "Mem",
+      "som": "m",
+      "sofit": "ם",
+      "dica_escrita": "A forma normal tem uma pequena abertura embaixo à esquerda; a forma final (ם) é um quadrado totalmente fechado, usado só no fim da palavra. Não confundir ם com ס (redondo)"
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "L01_01",
+      "hebraico_nikud": "שָׁלוֹם",
+      "hebraico_limpo": "שלום",
+      "transliteracao": "sha-LOM",
+      "portugues": "Olá / Tchau / Paz",
+      "exemplo_frase_nikud": "שָׁלוֹם, אֲנִי טִיאָגוֹ",
+      "exemplo_traducao": "Olá, eu sou o Tiago",
+      "opcoes_quiz": ["Olá / Tchau / Paz", "Lá / Ali", "Em frente a", "Para ele"]
+    },
+    {
+      "id": "L01_02",
+      "hebraico_nikud": "שָׁם",
+      "hebraico_limpo": "שם",
+      "transliteracao": "SHAM",
+      "portugues": "Lá / Ali",
+      "exemplo_frase_nikud": "מָה שָׁם?",
+      "exemplo_traducao": "O que tem lá?",
+      "opcoes_quiz": ["Lá / Ali", "O quê?", "Olá / Paz", "Parábola"]
+    },
+    {
+      "id": "L01_03",
+      "hebraico_nikud": "מוֹל",
+      "hebraico_limpo": "מול",
+      "transliteracao": "MOL",
+      "portugues": "Em frente a",
+      "exemplo_frase_nikud": "מוֹל הַיָּם",
+      "exemplo_traducao": "Em frente ao mar",
+      "opcoes_quiz": ["Em frente a", "Lá / Ali", "Para ele", "Como vai?"]
+    },
+    {
+      "id": "L01_04",
+      "hebraico_nikud": "מָשָׁל",
+      "hebraico_limpo": "משל",
+      "transliteracao": "ma-SHAL",
+      "portugues": "Parábola / Provérbio (subst. masc.)",
+      "exemplo_frase_nikud": "זֶה מָשָׁל",
+      "exemplo_traducao": "Isto é uma parábola",
+      "opcoes_quiz": ["Parábola / Provérbio", "Olá / Paz", "Em frente a", "O quê?"]
+    },
+    {
+      "id": "L01_05",
+      "hebraico_nikud": "לוֹ",
+      "hebraico_limpo": "לו",
+      "transliteracao": "LO",
+      "portugues": "Para ele / A ele (fem.: לָהּ – LA)",
+      "exemplo_frase_nikud": "שָׁלוֹם לוֹ",
+      "exemplo_traducao": "Paz para ele",
+      "opcoes_quiz": ["Para ele / A ele", "Não", "Lá / Ali", "O quê?"]
+    },
+    {
+      "id": "L01_06",
+      "hebraico_nikud": "מָה",
+      "hebraico_limpo": "מה",
+      "transliteracao": "MA",
+      "portugues": "O quê?",
+      "exemplo_frase_nikud": "מָה זֶה?",
+      "exemplo_traducao": "O que é isso?",
+      "opcoes_quiz": ["O quê?", "Lá / Ali", "Para ele", "Em frente a"]
+    },
+    {
+      "id": "L01_07",
+      "hebraico_nikud": "מָה שְׁלוֹמְךָ?",
+      "hebraico_limpo": "מה שלומך?",
+      "transliteracao": "ma shlom-KHA?",
+      "portugues": "Como vai (você)? – masc. (fem.: מָה שְׁלוֹמֵךְ – ma shlo-MEKH)",
+      "exemplo_frase_nikud": "שָׁלוֹם! מָה שְׁלוֹמְךָ?",
+      "exemplo_traducao": "Olá! Como vai você?",
+      "opcoes_quiz": ["Como vai (você)?", "O que tem lá?", "Tudo bem, obrigado", "Paz para ele"]
+    }
+  ],
+  "dialogo": [
+    {
+      "falante": "A",
+      "hebraico_nikud": "שָׁלוֹם!",
+      "hebraico_limpo": "שלום!",
+      "transliteracao": "sha-LOM!",
+      "portugues": "Olá!"
+    },
+    {
+      "falante": "B",
+      "hebraico_nikud": "שָׁלוֹם! מָה שְׁלוֹמְךָ?",
+      "hebraico_limpo": "שלום! מה שלומך?",
+      "transliteracao": "sha-LOM! ma shlom-KHA?",
+      "portugues": "Olá! Como vai (você)?"
+    },
+    {
+      "falante": "A",
+      "hebraico_nikud": "בְּסֵדֶר, תּוֹדָה. מָה שְׁלוֹמֵךְ?",
+      "hebraico_limpo": "בסדר, תודה. מה שלומך?",
+      "transliteracao": "be-SE-der, to-DA. ma shlo-MEKH?",
+      "portugues": "Tudo bem, obrigado. E você? (fem.)"
+    },
+    {
+      "falante": "B",
+      "hebraico_nikud": "בְּסֵדֶר.",
+      "hebraico_limpo": "בסדר.",
+      "transliteracao": "be-SE-der.",
+      "portugues": "Tudo bem."
+    },
+    {
+      "falante": "A",
+      "hebraico_nikud": "מָה שָׁם?",
+      "hebraico_limpo": "מה שם?",
+      "transliteracao": "ma SHAM?",
+      "portugues": "O que tem lá?"
+    },
+    {
+      "falante": "B",
+      "hebraico_nikud": "שָׁם? שָׁם הַיָּם!",
+      "hebraico_limpo": "שם? שם הים!",
+      "transliteracao": "SHAM? sham ha-YAM!",
+      "portugues": "Lá? Lá é o mar!"
+    }
+  ]
+}
