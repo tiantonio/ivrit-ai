@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ivrit AI • Hebraico Offline</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 80px;
+    }
+    header {
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand { font-weight: 700; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #1d4ed8; }
+    .badge.offline { background: #b45309; }
+    .controls-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select, button, input, textarea {
+      font-family: inherit;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; transition: 0.15s; font-weight: 600; }
+    button:hover { background: var(--card-hover); }
+    button.primary { background: var(--primary); border-color: var(--primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    button.accent { background: var(--accent); border-color: var(--accent); color: #06281e; }
+    nav {
+      display: flex;
+      gap: 6px;
+      padding: 12px 18px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      background: #0b1120;
+    }
+    nav button.active { background: var(--primary); border-color: var(--primary); }
+    main { max-width: 820px; margin: 20px auto; padding: 0 16px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .hebrew {
+      font-family: "Times New Roman", "Arial", "David", sans-serif;
+      direction: rtl;
+      unicode-bidi: isolate;
+    }
+    .hebrew-xl { font-size: 3.2rem; font-weight: 700; letter-spacing: 1px; }
+    .hebrew-lg { font-size: 2rem; font-weight: 600; }
+    .hebrew-md { font-size: 1.45rem; }
+    .flashcard-box {
+      text-align: center;
+      min-height: 250px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+    }
+    .srs-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .btn-hard { border-color: var(--danger); color: #fca5a5; }
+    .btn-good { border-color: var(--primary); color: #93c5fd; }
+    .btn-easy { border-color: var(--accent); color: #6ee7b7; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    canvas {
+      background: #0b1120;
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      touch-action: none;
+      width: 100%;
+      max-width: 360px;
+      height: 240px;
+      display: block;
+      margin: 10px auto;
+    }
+    .kbd {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+      direction: rtl;
+      margin-top: 12px;
+    }
+    .kbd button { padding: 10px 4px; font-size: 1.25rem; }
+    .kbd button.sofit { border-color: var(--warn); color: #fcd34d; }
+    .dialog-line {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .dialog-line:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    textarea { width: 100%; min-height: 110px; font-family: monospace; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>🇮🇱 Ivrit AI</span>
+    <span id="netStatus" class="badge">Online</span>
+  </div>
+  <div class="controls-top">
+    <select id="lessonSelect" title="Selecionar Lição"></select>
+    <button id="toggleNikudBtn" title="Alternar vogais (Nikud)">👁️ Com Nikud</button>
+    <button id="slowAudioBtn" title="Velocidade da voz">🐢 0.7x</button>
+  </div>
+</header>
+
+<nav>
+  <button class="tab-btn active" data-tab="flashcards">🗂️ Flashcards</button>
+  <button class="tab-btn" data-tab="dialogo">💬 Diálogo</button>
+  <button class="tab-btn" data-tab="escrita">✍️ Caligrafia</button>
+  <button class="tab-btn" data-tab="ditado">🎧 Ditado & Teclado</button>
+  <button class="tab-btn" data-tab="dados">⚙️ Lições & Sync</button>
+</nav>
+
+<main>
+  <!-- ABA 1: FLASHCARDS -->
+  <section id="flashcards" class="panel active">
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <span id="cardCounter" class="muted">Card 1 de 1</span>
+        <button id="speakCardBtn" class="primary">🔊 Ouvir Pronúncia</button>
+      </div>
+      <div id="flashcardBox" class="flashcard-box">
+        <div id="cardHebrew" class="hebrew hebrew-xl">שָׁלוֹם</div>
+        <div id="cardHint" class="muted">(Toque no cartão para revelar)</div>
+        <div id="cardBack" style="display:none; width:100%;">
+          <div id="cardTranslit" style="font-size:1.25rem; font-weight:700; color:#60a5fa;"></div>
+          <div id="cardPt" style="font-size:1.15rem; margin:6px 0;"></div>
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+            <div id="cardExHe" class="hebrew hebrew-md"></div>
+            <div id="cardExPt" class="muted"></div>
+          </div>
+        </div>
+      </div>
+      <div class="srs-actions">
+        <button class="btn-hard" onclick="rateCard(1)">Difícil (Rever logo)</button>
+        <button class="btn-good" onclick="rateCard(2)">Bom (+1 dia)</button>
+        <button class="btn-easy" onclick="rateCard(3)">Fácil (+4 dias)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABA 2: DIÁLOGO -->
+  <section id="dialogo" class="panel">
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom:10px;">
+        <h3>Micro-Diálogo Situacional</h3>
+        <button id="playAllDialogBtn" class="primary">▶️ Ouvir Tudo</button>
+      </div>
+      <div id="dialogContainer"></div>
+    </div>
+  </section>
+
+  <!-- ABA 3: CALIGRAFIA -->
+  <section id="escrita" class="panel">
+    <div class="card">
+      <h3>Laboratório de Traçado (Direita → Esquerda)</h3>
+      <p class="muted" id="letterGuideInfo" style="margin:6px 0 12px;"></p>
+      <div class="row" style="justify-content:center; margin-bottom:8px;">
+        <select id="letterSelect"></select>
+        <button onclick="clearCanvas()">🗑️ Limpar Quadro</button>
+      </div>
+      <canvas id="drawCanvas" width="360" height="240"></canvas>
+    </div>
+  </section>
+
+  <!-- ABA 4: DITADO & TECLADO -->
+  <section id="ditado" class="panel">
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <h3>Treino de Ditado Offline</h3>
+        <button id="dictationPlayBtn" class="primary">🔊 Ouvir Palavra Secreta</button>
+      </div>
+      <p class="muted" style="margin:8px 0;">Ouça o áudio em hebraico e escreva usando o teclado virtual abaixo (amarelo = letras finais <em>Sofit</em>):</p>
+      <div class="row" style="margin:12px 0;">
+        <input id="dictationInput" class="hebrew hebrew-lg" style="flex:1; text-align:right;" placeholder="הקלד כאן..." />
+        <button class="accent" onclick="checkDictation()">Verificar</button>
+      </div>
+      <div id="dictationFeedback" style="font-weight:600; min-height:24px;"></div>
+      <div id="hebrewKeyboard" class="kbd"></div>
+    </div>
+  </section>
+
+  <!-- ABA 5: IMPORTAR JSON & SYNC GITHUB GIST -->
+  <section id="dados" class="panel">
+    <div class="card">
+      <h3>1. Importar Nova Lição (JSON do Gemini ou Claude)</h3>
+      <p class="muted" style="margin:6px 0 10px;">Cole o JSON gerado pelo comando <code>EXPORTAR JSON</code> para salvar offline neste dispositivo:</p>
+      <textarea id="jsonImportArea" placeholder='{"licao_id": 2, "titulo": "...", ...}'></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" onclick="importLessonJson()">💾 Salvar Lição Offline</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>2. Sincronizar Progresso entre Dispositivos (GitHub Gist Gratuito)</h3>
+      <p class="muted" style="margin:6px 0 10px;">Use um Token do GitHub (permissão <code>gist</code>) para sincronizar seus flashcards e lições entre celular, casa e trabalho:</p>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <input id="ghToken" type="password" placeholder="GitHub Personal Access Token (ghp_...)" />
+        <input id="ghGistId" type="text" placeholder="Gist ID (deixe vazio para criar novo)" />
+      </div>
+      <div class="row">
+        <button class="primary" onclick="syncPush()">⬆️ Enviar Progresso</button>
+        <button onclick="syncPull()">⬇️ Baixar Progresso</button>
+      </div>
+      <p id="syncStatus" class="muted" style="margin-top:8px;"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+  // --- ESTADO GLOBAL ---
+  let lessons = {};
+  let currentLessonId = 1;
+  let cardIndex = 0;
+  let showNikud = true;
+  let slowSpeech = false;
+  let dictationTarget = null;
+  let progress = JSON.parse(localStorage.getItem('ivrit_progress') || '{}');
+
+  const FALLBACK_LESSON = {
+    licao_id: 1,
+    titulo: "Primeiros Passos (Exemplo)",
+    nivel: "A0",
+    letras_foco: [
+      { letra: "א", nome: "Álef", som: "Muda (carrega a vogal)", dica_escrita: "Traço diagonal central + duas hastes" },
+      { letra: "שׁ", nome: "Shin", som: "SH (como em chá)", dica_escrita: "Formato de tridente com ponto à direita" }
+    ],
+    flashcards: [
+      { id: "L01_01", hebraico_nikud: "שָׁלוֹם", hebraico_limpo: "שלום", transliteracao: "sha-LÔM", portugues: "Olá / Paz", exemplo_frase_nikud: "שָׁלוֹם, אֲנִי טִיאָגוֹ", exemplo_traducao: "Olá, eu sou o Tiago" }
+    ],
+    dialogo: [
+      { falante: "A", hebraico_nikud: "שָׁלוֹם!", hebraico_limpo: "שלום!", transliteracao: "sha-LÔM!", portugues: "Olá!" }
+    ]
+  };
+
+  // --- INICIALIZAÇÃO ---
+  async function init() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    updateNetStatus();
+    window.addEventListener('online', updateNetStatus);
+    window.addEventListener('offline', updateNetStatus);
+
+    const savedLessons = JSON.parse(localStorage.getItem('ivrit_lessons') || '{}');
+    lessons = { 1: FALLBACK_LESSON, ...savedLessons };
+
+    // Tenta carregar até 10 lições do repositório GitHub (/data/licao-01.json ...)
+    for (let i = 1; i <= 10; i++) {
+      const num = String(i).padStart(2, '0');
+      try {
+        const res = await fetch(`./data/licao-${num}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          lessons[data.licao_id || i] = data;
+        }
+      } catch (e) {}
+    }
+    localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+
+    document.getElementById('ghToken').value = localStorage.getItem('ivrit_gh_token') || '';
+    document.getElementById('ghGistId').value = localStorage.getItem('ivrit_gh_gist') || '';
+
+    buildKeyboard();
+    setupCanvas();
+    populateLessonSelect();
+    loadLesson(Object.keys(lessons)[0]);
+  }
+
+  function updateNetStatus() {
+    const el = document.getElementById('netStatus');
+    if (navigator.onLine) {
+      el.textContent = 'Online';
+      el.classList.remove('offline');
+    } else {
+      el.textContent = 'Offline (Cache Ativo)';
+      el.classList.add('offline');
+    }
+  }
+
+  function populateLessonSelect() {
+    const sel = document.getElementById('lessonSelect');
+    sel.innerHTML = '';
+    Object.values(lessons).forEach(l => {
+      const opt = document.createElement('option');
+      opt.value = l.licao_id;
+      opt.textContent = `Lição ${l.licao_id}: ${l.titulo}`;
+      sel.appendChild(opt);
+    });
+    sel.onchange = (e) => loadLesson(Number(e.target.value));
+  }
+
+  function loadLesson(id) {
+    currentLessonId = id;
+    cardIndex = 0;
+    renderCard();
+    renderDialog();
+    populateLetters();
+    pickDictationWord();
+  }
+
+  // --- TTS ÁUDIO NATIVO HE-IL ---
+  function speakHebrew(text) {
+    if (!('speechSynthesis' in window)) {
+      alert('Seu navegador não suporta síntese de voz.');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'he-IL';
+    utter.rate = slowSpeech ? 0.65 : 0.95;
+    const voices = window.speechSynthesis.getVoices();
+    const heVoice = voices.find(v => v.lang.toLowerCase().includes('he'));
+    if (heVoice) utter.voice = heVoice;
+    window.speechSynthesis.speak(utter);
+  }
+
+  // --- FLASHCARDS ---
+  function renderCard() {
+    const l = lessons[currentLessonId];
+    const cards = l.flashcards || [];
+    if (!cards.length) return;
+    const c = cards[cardIndex % cards.length];
+    document.getElementById('cardCounter').textContent = `Card ${(cardIndex % cards.length) + 1} de ${cards.length}`;
+    document.getElementById('cardHebrew').textContent = showNikud ? c.hebraico_nikud : c.hebraico_limpo;
+    document.getElementById('cardTranslit').textContent = c.transliteracao;
+    document.getElementById('cardPt').textContent = c.portugues;
+    document.getElementById('cardExHe').textContent = showNikud ? (c.exemplo_frase_nikud || '') : (c.exemplo_frase_nikud || '').replace(/[\u0591-\u05C7]/g, '');
+    document.getElementById('cardExPt').textContent = c.exemplo_traducao || '';
+    document.getElementById('cardBack').style.display = 'none';
+    document.getElementById('cardHint').style.display = 'block';
+  }
+
+  document.getElementById('flashcardBox').onclick = () => {
+    document.getElementById('cardBack').style.display = 'block';
+    document.getElementById('cardHint').style.display = 'none';
+    const c = lessons[currentLessonId].flashcards[cardIndex];
+    speakHebrew(c.hebraico_limpo);
+  };
+
+  document.getElementById('speakCardBtn').onclick = () => {
+    const c = lessons[currentLessonId].flashcards[cardIndex];
+    speakHebrew(c.hebraico_limpo);
+  };
+
+  function rateCard(level) {
+    const c = lessons[currentLessonId].flashcards[cardIndex];
+    progress[c.id] = { level, updated: Date.now() };
+    localStorage.setItem('ivrit_progress', JSON.stringify(progress));
+    cardIndex = (cardIndex + 1) % lessons[currentLessonId].flashcards.length;
+    renderCard();
+  }
+
+  // --- DIÁLOGO ---
+  function renderDialog() {
+    const box = document.getElementById('dialogContainer');
+    const lines = lessons[currentLessonId].dialogo || [];
+    box.innerHTML = lines.map((line, idx) => `
+      <div class="dialog-line">
+        <div>
+          <div class="hebrew hebrew-md">${showNikud ? line.hebraico_nikud : line.hebraico_limpo}</div>
+          <div style="color:#60a5fa; font-size:0.9rem;">${line.transliteracao}</div>
+          <div class="muted"><strong>${line.falante}:</strong> ${line.portugues}</div>
+        </div>
+        <button onclick="speakHebrew('${line.hebraico_limpo.replace(/'/g, "\\'")}')">🔊</button>
+      </div>
+    `).join('');
+  }
+
+  // --- CALIGRAFIA (CANVAS) ---
+  let ctx, drawing = false;
+  function populateLetters() {
+    const sel = document.getElementById('letterSelect');
+    const letras = lessons[currentLessonId].letras_foco || [];
+    sel.innerHTML = letras.map((l, i) => `<option value="${i}">${l.letra} — ${l.nome}</option>`).join('');
+    sel.onchange = drawGuideLetter;
+    drawGuideLetter();
+  }
+
+  function setupCanvas() {
+    const canvas = document.getElementById('drawCanvas');
+    ctx = canvas.getContext('2d');
+    const getPos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: (t.clientX - r.left) * (canvas.width / r.width), y: (t.clientY - r.top) * (canvas.height / r.height) };
+    };
+    const start = (e) => { drawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); e.preventDefault(); };
+    const move = (e) => {
+      if (!drawing) return;
+      const p = getPos(e);
+      ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = '#38bdf8';
+      ctx.lineTo(p.x, p.y); ctx.stroke();
+      e.preventDefault();
+    };
+    const end = () => { drawing = false; };
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start); canvas.addEventListener('touchmove', move); window.addEventListener('touchend', end);
+  }
+
+  function drawGuideLetter() {
+    const canvas = document.getElementById('drawCanvas');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const letras = lessons[currentLessonId].letras_foco || [];
+    const idx = document.getElementById('letterSelect').value || 0;
+    const item = letras[idx];
+    if (!item) return;
+    document.getElementById('letterGuideInfo').textContent = `Som: ${item.som} | Dica: ${item.dica_escrita}`;
+    ctx.font = '150px Arial';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(item.letra, canvas.width / 2, canvas.height / 2);
+  }
+
+  function clearCanvas() { drawGuideLetter(); }
+
+  // --- DITADO & TECLADO VIRTUAL ---
+  function buildKeyboard() {
+    const keys = [
+      { k: 'א' }, { k: 'ב' }, { k: 'ג' }, { k: 'ד' }, { k: 'ה' }, { k: 'ו' }, { k: 'ז' }, { k: 'ח' }, { k: 'ט' },
+      { k: 'י' }, { k: 'כ' }, { k: 'ך', s: true }, { k: 'ל' }, { k: 'מ' }, { k: 'ם', s: true }, { k: 'נ' }, { k: 'ן', s: true }, { k: 'ס' },
+      { k: 'ע' }, { k: 'פ' }, { k: 'ף', s: true }, { k: 'צ' }, { k: 'ץ', s: true }, { k: 'ק' }, { k: 'ר' }, { k: 'ש' }, { k: 'ת' }
+    ];
+    const container = document.getElementById('hebrewKeyboard');
+    keys.forEach(item => {
+      const b = document.createElement('button');
+      b.textContent = item.k;
+      if (item.s) b.className = 'sofit';
+      b.onclick = () => { document.getElementById('dictationInput').value += item.k; };
+      container.appendChild(b);
+    });
+    const space = document.createElement('button');
+    space.textContent = 'Espaço'; space.style.gridColumn = 'span 5';
+    space.onclick = () => { document.getElementById('dictationInput').value += ' '; };
+    const del = document.createElement('button');
+    del.textContent = '⌫ Apagar'; del.style.gridColumn = 'span 4';
+    del.onclick = () => {
+      const inp = document.getElementById('dictationInput');
+      inp.value = inp.value.slice(0, -1);
+    };
+    container.appendChild(space);
+    container.appendChild(del);
+  }
+
+  function pickDictationWord() {
+    const cards = lessons[currentLessonId].flashcards || [];
+    dictationTarget = cards[Math.floor(Math.random() * cards.length)];
+    document.getElementById('dictationInput').value = '';
+    document.getElementById('dictationFeedback').textContent = '';
+  }
+
+  document.getElementById('dictationPlayBtn').onclick = () => {
+    if (dictationTarget) speakHebrew(dictationTarget.hebraico_limpo);
+  };
+
+  function checkDictation() {
+    if (!dictationTarget) return;
+    const typed = document.getElementById('dictationInput').value.trim();
+    const expected = dictationTarget.hebraico_limpo.trim();
+    const fb = document.getElementById('dictationFeedback');
+    if (typed === expected) {
+      fb.style.color = '#6ee7b7';
+      fb.textContent = `✅ Exato! "${dictationTarget.hebraico_nikud}" (${dictationTarget.portugues})`;
+      setTimeout(pickDictationWord, 2200);
+    } else {
+      fb.style.color = '#fca5a5';
+      fb.textContent = `❌ Você escreveu "${typed}". Tente ouvir novamente!`;
+    }
+  }
+
+  // --- CONTROLES DE INTERFACE & IMPORTAÇÃO ---
+  document.getElementById('toggleNikudBtn').onclick = (e) => {
+    showNikud = !showNikud;
+    e.target.textContent = showNikud ? '👁️ Com Nikud' : '🇮🇱 Israel Real (Sem Nikud)';
+    renderCard();
+    renderDialog();
+  };
+
+  document.getElementById('slowAudioBtn').onclick = (e) => {
+    slowSpeech = !slowSpeech;
+    e.target.style.borderColor = slowSpeech ? '#f59e0b' : '#334155';
+  };
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn, .panel').forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    };
+  });
+
+  function importLessonJson() {
+    try {
+      const obj = JSON.parse(document.getElementById('jsonImportArea').value);
+      if (!obj.licao_id || !obj.flashcards) throw new Error('JSON inválido');
+      lessons[obj.licao_id] = obj;
+      localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+      populateLessonSelect();
+      loadLesson(obj.licao_id);
+      document.getElementById('jsonImportArea').value = '';
+      alert(`Lição ${obj.licao_id} salva com sucesso para uso offline!`);
+    } catch (err) {
+      alert('Erro ao ler JSON: verifique se copiou o bloco completo sem texto extra.');
+    }
+  }
+
+  // --- SYNC MULTI-DISPOSITIVO VIA GITHUB GIST ---
+  async function syncPush() {
+    const token = document.getElementById('ghToken').value.trim();
+    let gistId = document.getElementById('ghGistId').value.trim();
+    const status = document.getElementById('syncStatus');
+    if (!token) return alert('Informe seu GitHub Token.');
+    localStorage.setItem('ivrit_gh_token', token);
+    status.textContent = 'Enviando para o GitHub Gist...';
+
+    const payload = {
+      description: 'Ivrit AI - Backup de Progresso e Lições',
+      public: false,
+      files: { 'ivrit-sync.json': { content: JSON.stringify({ progress, lessons }) } }
+    };
+
+    const url = gistId ? `https://api.github.com/gists/${gistId}` : 'https://api.github.com/gists';
+    const method = gistId ? 'PATCH' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      document.getElementById('ghGistId').value = data.id;
+      localStorage.setItem('ivrit_gh_gist', data.id);
+      status.textContent = `✅ Sincronizado! Anote seu Gist ID para os outros aparelhos: ${data.id}`;
+    } else {
+      status.textContent = `❌ Erro: ${data.message}`;
+    }
+  }
+
+  async function syncPull() {
+    const token = document.getElementById('ghToken').value.trim();
+    const gistId = document.getElementById('ghGistId').value.trim();
+    const status = document.getElementById('syncStatus');
+    if (!token || !gistId) return alert('Informe Token e Gist ID.');
+    localStorage.setItem('ivrit_gh_token', token);
+    localStorage.setItem('ivrit_gh_gist', gistId);
+    status.textContent = 'Baixando progresso...';
+
+    const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+      headers: { Authorization: `token ${token}` }
+    });
+    const data = await res.json();
+    if (res.ok && data.files['ivrit-sync.json']) {
+      const parsed = JSON.parse(data.files['ivrit-sync.json'].content);
+      progress = parsed.progress || {};
+      lessons = { ...lessons, ...(parsed.lessons || {}) };
+      localStorage.setItem('ivrit_progress', JSON.stringify(progress));
+      localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+      populateLessonSelect();
+      loadLesson(currentLessonId);
+      status.textContent = '✅ Progresso restaurado neste dispositivo!';
+    } else {
+      status.textContent = '❌ Não foi possível ler o Gist.';
+    }
+  }
+
+  window.speechSynthesis.onvoiceschanged = () => {};
+  init();
+</script>
+</body>
+</html>
