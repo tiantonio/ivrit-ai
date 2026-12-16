@@ -27,6 +27,7 @@
       color: var(--text);
       line-height: 1.5;
       padding-bottom: 80px;
+      overflow-x: hidden;
     }
     header {
       background: rgba(15, 23, 42, 0.95);
@@ -53,12 +54,14 @@
       background: var(--card);
       color: var(--text);
       padding: 8px 12px;
+      max-width: 100%;
     }
     button { cursor: pointer; transition: 0.15s; font-weight: 600; }
     button:hover { background: var(--card-hover); }
     button.primary { background: var(--primary); border-color: var(--primary); }
     button.primary:hover { background: var(--primary-hover); }
     button.accent { background: var(--accent); border-color: var(--accent); color: #06281e; }
+    button.danger-outline { border-color: var(--danger); color: #fca5a5; }
     nav {
       display: flex;
       gap: 6px;
@@ -68,14 +71,14 @@
       background: #0b1120;
     }
     nav button.active { background: var(--primary); border-color: var(--primary); }
-    main { max-width: 820px; margin: 20px auto; padding: 0 16px; }
+    main { max-width: 820px; margin: 20px auto; padding: 0 14px; }
     .panel { display: none; }
     .panel.active { display: block; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px;
+      padding: 18px;
       margin-bottom: 16px;
     }
     .hebrew {
@@ -84,7 +87,7 @@
       unicode-bidi: isolate;
     }
     .hebrew-xl { font-size: 3.2rem; font-weight: 700; letter-spacing: 1px; }
-    .hebrew-lg { font-size: 2rem; font-weight: 600; }
+    .hebrew-lg { font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 600; }
     .hebrew-md { font-size: 1.45rem; }
     .flashcard-box {
       text-align: center;
@@ -100,7 +103,7 @@
     .btn-hard { border-color: var(--danger); color: #fca5a5; }
     .btn-good { border-color: var(--primary); color: #93c5fd; }
     .btn-easy { border-color: var(--accent); color: #6ee7b7; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
     canvas {
       background: #0b1120;
       border: 2px dashed var(--border);
@@ -112,15 +115,37 @@
       display: block;
       margin: 10px auto;
     }
+    .dictation-bar {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0;
+      width: 100%;
+    }
+    .dictation-bar input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      text-align: right;
+      padding: 10px 12px;
+    }
+    .dictation-bar button {
+      flex-shrink: 0;
+      padding: 10px 14px;
+    }
     .kbd {
       display: grid;
-      grid-template-columns: repeat(9, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 5px;
       direction: rtl;
       margin-top: 12px;
     }
-    .kbd button { padding: 10px 4px; font-size: 1.25rem; }
+    .kbd button {
+      padding: 10px 2px;
+      font-size: 1.2rem;
+      min-width: 0;
+    }
     .kbd button.sofit { border-color: var(--warn); color: #fcd34d; }
+    .kbd button.kbd-action { font-size: 0.82rem; padding: 10px 4px; }
     .dialog-line {
       padding: 12px;
       border-bottom: 1px solid var(--border);
@@ -214,11 +239,11 @@
     <div class="card">
       <div class="row" style="justify-content: space-between;">
         <h3>Treino de Ditado Offline</h3>
-        <button id="dictationPlayBtn" class="primary">🔊 Ouvir Palavra Secreta</button>
+        <button id="dictationPlayBtn" class="primary">🔊 Ouvir Palavra</button>
       </div>
       <p class="muted" style="margin:8px 0;">Ouça o áudio em hebraico e escreva usando o teclado virtual abaixo (amarelo = letras finais <em>Sofit</em>):</p>
-      <div class="row" style="margin:12px 0;">
-        <input id="dictationInput" class="hebrew hebrew-lg" style="flex:1; text-align:right;" placeholder="הקלד כאן..." />
+      <div class="dictation-bar">
+        <input id="dictationInput" class="hebrew hebrew-lg" placeholder="הקלד כאן..." />
         <button class="accent" onclick="checkDictation()">Verificar</button>
       </div>
       <div id="dictationFeedback" style="font-weight:600; min-height:24px;"></div>
@@ -291,7 +316,6 @@
     const savedLessons = JSON.parse(localStorage.getItem('ivrit_lessons') || '{}');
     lessons = { 1: FALLBACK_LESSON, ...savedLessons };
 
-    // Tenta carregar até 10 lições do repositório GitHub (/data/licao-01.json ...)
     for (let i = 1; i <= 10; i++) {
       const num = String(i).padStart(2, '0');
       try {
@@ -401,7 +425,7 @@
   function renderDialog() {
     const box = document.getElementById('dialogContainer');
     const lines = lessons[currentLessonId].dialogo || [];
-    box.innerHTML = lines.map((line, idx) => `
+    box.innerHTML = lines.map((line) => `
       <div class="dialog-line">
         <div>
           <div class="hebrew hebrew-md">${showNikud ? line.hebraico_nikud : line.hebraico_limpo}</div>
@@ -476,17 +500,34 @@
       b.onclick = () => { document.getElementById('dictationInput').value += item.k; };
       container.appendChild(b);
     });
+
     const space = document.createElement('button');
-    space.textContent = 'Espaço'; space.style.gridColumn = 'span 5';
+    space.textContent = 'Espaço';
+    space.className = 'kbd-action';
+    space.style.gridColumn = 'span 3';
     space.onclick = () => { document.getElementById('dictationInput').value += ' '; };
+
     const del = document.createElement('button');
-    del.textContent = '⌫ Apagar'; del.style.gridColumn = 'span 4';
+    del.textContent = '⌫ Apagar';
+    del.className = 'kbd-action';
+    del.style.gridColumn = 'span 3';
     del.onclick = () => {
       const inp = document.getElementById('dictationInput');
       inp.value = inp.value.slice(0, -1);
     };
+
+    const clearAll = document.createElement('button');
+    clearAll.textContent = '🗑️ Limpar Tudo';
+    clearAll.className = 'kbd-action danger-outline';
+    clearAll.style.gridColumn = 'span 3';
+    clearAll.onclick = () => {
+      document.getElementById('dictationInput').value = '';
+      document.getElementById('dictationFeedback').textContent = '';
+    };
+
     container.appendChild(space);
     container.appendChild(del);
+    container.appendChild(clearAll);
   }
 
   function pickDictationWord() {
