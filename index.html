@@ -29,6 +29,18 @@
       padding-bottom: 80px;
       overflow-x: hidden;
     }
+    .update-banner {
+      display: none;
+      background: #1d4ed8;
+      color: #fff;
+      padding: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+    }
+    .update-banner.show { display: flex; }
     header {
       background: rgba(15, 23, 42, 0.95);
       border-bottom: 1px solid var(--border);
@@ -122,23 +134,9 @@
       display: block;
       margin: 10px auto;
     }
-    .dictation-bar {
-      display: flex;
-      gap: 8px;
-      margin: 12px 0;
-      width: 100%;
-    }
-    .dictation-bar input {
-      flex: 1;
-      min-width: 0;
-      width: 100%;
-      text-align: right;
-      padding: 10px 12px;
-    }
-    .dictation-bar button {
-      flex-shrink: 0;
-      padding: 10px 14px;
-    }
+    .dictation-bar { display: flex; gap: 8px; margin: 12px 0; width: 100%; }
+    .dictation-bar input { flex: 1; min-width: 0; width: 100%; text-align: right; padding: 10px 12px; }
+    .dictation-bar button { flex-shrink: 0; padding: 10px 14px; }
     .kbd {
       display: grid;
       grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -146,11 +144,7 @@
       direction: rtl;
       margin-top: 12px;
     }
-    .kbd button {
-      padding: 10px 2px;
-      font-size: 1.2rem;
-      min-width: 0;
-    }
+    .kbd button { padding: 10px 2px; font-size: 1.2rem; min-width: 0; }
     .kbd button.sofit { border-color: var(--warn); color: #fcd34d; }
     .kbd button.kbd-action { font-size: 0.82rem; padding: 10px 4px; }
     .dialog-line {
@@ -177,15 +171,23 @@
       gap: 10px;
     }
     .field-label { font-size: 0.82rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    details summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+    details[open] summary { margin-bottom: 10px; color: var(--text); }
     textarea { width: 100%; min-height: 100px; font-family: monospace; font-size: 0.82rem; }
   </style>
 </head>
 <body>
 
+<div id="updateBanner" class="update-banner">
+  <span>🆕 Uma nova versão do <strong>Ivrit AI</strong> está disponível.</span>
+  <button class="accent" onclick="forceAppUpdate()">Atualizar agora</button>
+</div>
+
 <header>
   <div class="brand">
     <span>🇮🇱 Ivrit AI</span>
     <span id="netStatus" class="badge">Online</span>
+    <span id="versionBadge" class="muted" style="font-size:0.75rem;">v6</span>
   </div>
   <div class="controls-top">
     <select id="lessonSelect" title="Selecionar Lição"></select>
@@ -248,7 +250,7 @@
     </div>
   </section>
 
-  <!-- ABA 3: CALIGRAFIA / CADERNO DIGITAL SEM PAPEL -->
+  <!-- ABA 3: CALIGRAFIA / CADERNO DIGITAL -->
   <section id="escrita" class="panel">
     <div class="card">
       <div class="row" style="justify-content: space-between;">
@@ -288,34 +290,34 @@
     </div>
   </section>
 
-  <!-- ABA 5: IA AUTOMÁTICA, SYNC & IMPORTAÇÃO -->
+  <!-- ABA 5: IA AUTOMÁTICA, SYNC & ATUALIZAÇÃO -->
   <section id="dados" class="panel">
     <div class="card highlight-card">
-      <h3>✨ 1. Gerador Automático de Lições (API Gemini Gratuita)</h3>
-      <p class="muted" style="margin:6px 0 12px;">👉 Cole aqui a chave criada em <strong>aistudio.google.com</strong> (ela fica salva apenas neste aparelho). Quando você terminar uma lição, clique no botão azul abaixo para criar a próxima automaticamente.</p>
+      <h3>✨ 1. Gerar Nova Lição (Gemini AI)</h3>
+      <p class="muted" style="margin:6px 0 12px;">A chave fica salva apenas neste aparelho. Ao concluir uma lição, o app também pode gerar a próxima automaticamente.</p>
       <div class="grid-2" style="margin-bottom:10px;">
         <div>
-          <label class="field-label" for="geminiApiKey">COLE SUA CHAVE GEMINI AQUI:</label>
+          <label class="field-label" for="geminiApiKey">CHAVE GEMINI (aistudio.google.com):</label>
           <input id="geminiApiKey" type="password" style="width:100%;" placeholder="AIza..." />
         </div>
         <div>
           <label class="field-label" for="geminiModel">MODELO:</label>
-          <input id="geminiModel" type="text" style="width:100%;" value="gemini-2.5-flash" />
+          <input id="geminiModel" type="text" style="width:100%;" value="gemini-3.5-flash-lite" />
         </div>
       </div>
       <div class="row" style="margin-bottom:10px;">
-        <input id="customTopicInput" type="text" style="flex:1; min-width:200px;" placeholder="Tema opcional (ex: Café em Tel Aviv, Aeroporto...)" />
+        <input id="customTopicInput" type="text" style="flex:1; min-width:200px;" placeholder="Tema opcional (ex: aeroporto, café em Tel Aviv...)" />
         <button id="generateNextBtn" class="primary" onclick="generateNextLessonWithAI()">✨ Gerar Próxima Lição</button>
       </div>
       <p id="aiStatus" class="muted"></p>
     </div>
 
     <div class="card">
-      <h3>2. Sincronizar Progresso e Lições (GitHub Gist Gratuito)</h3>
-      <p class="muted" style="margin:6px 0 10px;">Sincronize entre celular, casa e trabalho. Sua chave do Gemini nunca é enviada para o Gist.</p>
+      <h3>2. Sincronizar Progresso (GitHub Gist)</h3>
+      <p class="muted" style="margin:6px 0 10px;">Sincronize lições e progresso entre celular, casa e trabalho. Sua chave Gemini não é enviada.</p>
       <div class="grid-2" style="margin-bottom:10px;">
-        <input id="ghToken" type="password" placeholder="GitHub Personal Access Token (ghp_...)" />
-        <input id="ghGistId" type="text" placeholder="Gist ID (deixe vazio para criar novo)" />
+        <input id="ghToken" type="password" placeholder="GitHub Token (permissão gist)" />
+        <input id="ghGistId" type="text" placeholder="Gist ID (vazio para criar novo)" />
       </div>
       <div class="row">
         <button class="primary" onclick="syncPush()">⬆️ Enviar Progresso</button>
@@ -325,17 +327,34 @@
     </div>
 
     <div class="card">
-      <h3>3. Importar Lição Manual (Opcional)</h3>
-      <p class="muted" style="margin:6px 0 10px;">Use este campo apenas se quiser colar manualmente um JSON gerado pelo comando <code>EXPORTAR JSON</code>:</p>
-      <textarea id="jsonImportArea" placeholder='{"licao_id": 2, "titulo": "...", ...}'></textarea>
-      <div class="row" style="margin-top:10px;">
-        <button onclick="importLessonJson()">💾 Salvar Lição Offline</button>
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h3>3. Atualização do Aplicativo</h3>
+          <p class="muted">Versão instalada neste dispositivo: <strong id="currentVersionText">v6</strong></p>
+        </div>
+        <button onclick="checkAndForceUpdate()">🔄 Verificar Atualização</button>
       </div>
+      <p id="updateStatus" class="muted" style="margin-top:8px;"></p>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Opções avançadas: Importar JSON manualmente</summary>
+        <p class="muted" style="margin:0 0 8px;">Use apenas se quiser colar manualmente uma lição gerada por fora (ex.: Claude ou exportação do chat):</p>
+        <textarea id="jsonImportArea" placeholder='{"licao_id": 2, "titulo": "...", ...}'></textarea>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="importLessonJson()">💾 Salvar JSON Offline</button>
+        </div>
+      </details>
     </div>
   </section>
 </main>
 
 <script>
+  const APP_VERSION = 'v6';
+  const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+
+  let swRegistration = null;
   let lessons = {};
   let currentLessonId = 1;
   let cardIndex = 0;
@@ -364,11 +383,30 @@
   };
 
   async function init() {
+    document.getElementById('versionBadge').textContent = APP_VERSION;
+    document.getElementById('currentVersionText').textContent = APP_VERSION;
+
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      try {
+        swRegistration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+        swRegistration.addEventListener('updatefound', () => {
+          const newWorker = swRegistration.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              document.getElementById('updateBanner').classList.add('show');
+            }
+          });
+        });
+        if (navigator.onLine) swRegistration.update().catch(() => {});
+      } catch (e) {}
     }
+
     updateNetStatus();
-    window.addEventListener('online', updateNetStatus);
+    window.addEventListener('online', () => {
+      updateNetStatus();
+      if (swRegistration) swRegistration.update().catch(() => {});
+    });
     window.addEventListener('offline', updateNetStatus);
 
     const savedLessons = JSON.parse(localStorage.getItem('ivrit_lessons') || '{}');
@@ -390,13 +428,43 @@
     document.getElementById('ghToken').value = localStorage.getItem('ivrit_gh_token') || '';
     document.getElementById('ghGistId').value = localStorage.getItem('ivrit_gh_gist') || '';
     document.getElementById('geminiApiKey').value = localStorage.getItem('ivrit_gemini_key') || '';
-    document.getElementById('geminiModel').value = localStorage.getItem('ivrit_gemini_model') || 'gemini-2.5-flash';
+
+    // Migra automaticamente o modelo antigo descontinuado
+    let savedModel = localStorage.getItem('ivrit_gemini_model') || DEFAULT_MODEL;
+    if (savedModel === 'gemini-2.5-flash') {
+      savedModel = DEFAULT_MODEL;
+      localStorage.setItem('ivrit_gemini_model', savedModel);
+    }
+    document.getElementById('geminiModel').value = savedModel;
 
     buildKeyboard();
     setupCanvas();
     populateLessonSelect();
     const ids = Object.keys(lessons).map(Number).sort((a, b) => a - b);
     loadLesson(ids[0] || 1);
+  }
+
+  async function checkAndForceUpdate() {
+    const status = document.getElementById('updateStatus');
+    if (!navigator.onLine) {
+      status.textContent = '⚠️ Você está offline. Conecte-se à internet para verificar atualizações.';
+      return;
+    }
+    status.textContent = '⏳ Verificando nova versão no GitHub...';
+    await forceAppUpdate();
+  }
+
+  async function forceAppUpdate() {
+    try {
+      if (swRegistration) await swRegistration.update();
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      window.location.reload(true);
+    } catch (e) {
+      window.location.reload();
+    }
   }
 
   function updateNetStatus() {
@@ -428,10 +496,10 @@
   function updateLessonStatusUI() {
     const isDone = progress._completed.includes(Number(currentLessonId));
     document.getElementById('lessonStatusText').textContent = isDone
-      ? '✅ Lição concluída (você pode refazer quando quiser)'
+      ? '✅ Lição concluída (pode refazer quando quiser)'
       : 'Em andamento';
     document.getElementById('completeAndNextBtn').textContent = isDone
-      ? '➡️ Ir para Próxima Lição'
+      ? '➡️ Próxima Lição'
       : '✅ Concluir e Avançar';
   }
 
@@ -461,7 +529,7 @@
         generateNextLessonWithAI();
       } else {
         document.querySelector('[data-tab="dados"]').click();
-        document.getElementById('aiStatus').textContent = 'Cole sua Gemini API Key acima para gerar a próxima lição automaticamente.';
+        document.getElementById('aiStatus').textContent = 'Cole sua chave Gemini acima para gerar a próxima lição automaticamente.';
       }
     }
   }
@@ -492,8 +560,7 @@
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'he-IL';
     utter.rate = slowSpeech ? 0.65 : 0.95;
-    const voices = window.speechSynthesis.getVoices();
-    const heVoice = voices.find(v => v.lang.toLowerCase().includes('he'));
+    const heVoice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().includes('he'));
     if (heVoice) utter.voice = heVoice;
     window.speechSynthesis.speak(utter);
   }
@@ -586,7 +653,6 @@
     const wSel = document.getElementById('wordSelect');
     wSel.innerHTML = cards.map((c, i) => `<option value="${i}">${c.hebraico_limpo} — ${c.portugues}</option>`).join('');
     wSel.onchange = drawGuide;
-
     drawGuide();
   }
 
@@ -666,7 +732,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(showNikud ? item.hebraico_nikud : item.hebraico_limpo, canvas.width / 2, canvas.height / 2);
     } else {
-      info.textContent = 'Caderno digital livre: pratique palavras e frases da direita para a esquerda sem precisar de papel.';
+      info.textContent = 'Caderno digital livre: pratique palavras e frases da direita para a esquerda sem papel.';
       drawNotebookLines(canvas);
     }
   }
@@ -766,13 +832,13 @@
   // --- GERADOR AUTOMÁTICO VIA API GEMINI ---
   async function generateNextLessonWithAI() {
     const apiKey = document.getElementById('geminiApiKey').value.trim();
-    const model = (document.getElementById('geminiModel').value.trim() || 'gemini-2.5-flash');
+    const model = (document.getElementById('geminiModel').value.trim() || DEFAULT_MODEL);
     const customTopic = document.getElementById('customTopicInput').value.trim();
     const status = document.getElementById('aiStatus');
     const btn = document.getElementById('generateNextBtn');
 
     if (!apiKey) {
-      status.textContent = '⚠️ Cole sua Gemini API Key gratuita no campo acima.';
+      status.textContent = '⚠️ Cole sua chave Gemini gratuita no campo acima.';
       return;
     }
     if (!navigator.onLine) {
@@ -826,7 +892,7 @@ Responda EXCLUSIVAMENTE com um JSON válido (sem markdown, sem crases, sem texto
 Inclua 2 a 3 letras em letras_foco, 6 a 8 itens em flashcards e 4 a 6 linhas em dialogo.`;
 
     btn.disabled = true;
-    status.textContent = `⏳ Gerando Lição ${nextId} com IA...`;
+    status.textContent = `⏳ Gerando Lição ${nextId} com ${model}...`;
 
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
