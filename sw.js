@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ivrit-ai-v4';
+const CACHE_NAME = 'ivrit-ai-v5';
 const ASSETS = [
   './',
   './index.html',
