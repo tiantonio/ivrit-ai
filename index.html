@@ -6,6 +6,9 @@
   <title>Ivrit AI • Hebraico Offline</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <meta name="theme-color" content="#0f172a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Noto+Sans+Hebrew:wght@400;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0f172a;
@@ -98,14 +101,67 @@
       border-color: var(--primary);
       box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25);
     }
+
+    /* TIPOGRAFIA HEBRAICA: IMPRENSA (DFUS) + CURSIVA (KTAV) */
     .hebrew {
-      font-family: "Times New Roman", "Arial", "David", sans-serif;
+      font-family: "Noto Sans Hebrew", "Arial", "David", sans-serif;
       direction: rtl;
       unicode-bidi: isolate;
     }
-    .hebrew-xl { font-size: 3.2rem; font-weight: 700; letter-spacing: 1px; }
+    .hebrew-cursive {
+      font-family: "Gveret Levin", "Dana Yad", "Playpen Sans Hebrew", "Amatic SC", cursive, sans-serif;
+      direction: rtl;
+      unicode-bidi: isolate;
+      color: #fcd34d;
+      letter-spacing: 0.5px;
+    }
+    .script-tag {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: inline-block;
+      margin-bottom: 2px;
+    }
+    .dual-script {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .dual-script-inline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .hebrew-xl { font-size: 3rem; font-weight: 700; line-height: 1.2; }
+    .hebrew-cursive-xl { font-size: 2.6rem; font-weight: 700; line-height: 1.15; }
     .hebrew-lg { font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 600; }
-    .hebrew-md { font-size: 1.45rem; }
+    .hebrew-md { font-size: 1.4rem; }
+    .hebrew-cursive-md { font-size: 1.55rem; font-weight: 700; }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #0b1120;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+      width: 0%;
+    }
+    .card-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+    }
     .flashcard-box {
       text-align: center;
       min-height: 250px;
@@ -113,13 +169,35 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       cursor: pointer;
+      padding: 12px 6px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.4);
+      border: 1px solid rgba(51, 65, 85, 0.7);
     }
-    .srs-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .phrase-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 10px;
+      cursor: default;
+    }
+    .srs-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .srs-actions button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; }
+    .srs-actions small { font-weight: 400; font-size: 0.72rem; color: var(--muted); }
     .btn-hard { border-color: var(--danger); color: #fca5a5; }
     .btn-good { border-color: var(--primary); color: #93c5fd; }
     .btn-easy { border-color: var(--accent); color: #6ee7b7; }
+    .help-strip {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
     .write-modes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 10px 0; }
     .write-modes button.active { background: var(--primary); border-color: var(--primary); }
@@ -137,16 +215,39 @@
     .dictation-bar { display: flex; gap: 8px; margin: 12px 0; width: 100%; }
     .dictation-bar input { flex: 1; min-width: 0; width: 100%; text-align: right; padding: 10px 12px; }
     .dictation-bar button { flex-shrink: 0; padding: 10px 14px; }
+    .cursive-preview {
+      text-align: right;
+      min-height: 36px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
     .kbd {
       display: grid;
       grid-template-columns: repeat(9, minmax(0, 1fr));
       gap: 5px;
       direction: rtl;
-      margin-top: 12px;
+      margin-top: 10px;
     }
-    .kbd button { padding: 10px 2px; font-size: 1.2rem; min-width: 0; }
-    .kbd button.sofit { border-color: var(--warn); color: #fcd34d; }
-    .kbd button.kbd-action { font-size: 0.82rem; padding: 10px 4px; }
+    .kbd button {
+      padding: 6px 2px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.05;
+    }
+    .kbd button .k-print { font-family: "Noto Sans Hebrew", Arial, sans-serif; font-size: 1.15rem; font-weight: 700; }
+    .kbd button .k-curs { font-family: "Gveret Levin", "Dana Yad", "Amatic SC", cursive, sans-serif; font-size: 1.05rem; color: #fcd34d; }
+    .kbd button.sofit { border-color: var(--warn); }
+    .kbd button.sofit .k-print { color: #fcd34d; }
+    .kbd button.kbd-action { font-size: 0.82rem; padding: 10px 4px; flex-direction: row; }
     .dialog-line {
       padding: 12px;
       border-bottom: 1px solid var(--border);
@@ -187,12 +288,12 @@
   <div class="brand">
     <span>🇮🇱 Ivrit AI</span>
     <span id="netStatus" class="badge">Online</span>
-    <span id="versionBadge" class="muted" style="font-size:0.75rem;">v6</span>
+    <span id="versionBadge" class="muted" style="font-size:0.75rem;">v7</span>
   </div>
   <div class="controls-top">
     <select id="lessonSelect" title="Selecionar Lição"></select>
     <button id="toggleNikudBtn" title="Alternar vogais (Nikud)">👁️ Com Nikud</button>
-    <button id="slowAudioBtn" title="Velocidade da voz">🐢 0.7x</button>
+    <button id="slowAudioBtn" title="Velocidade da voz (mais devagar)">🐢 0.7x</button>
   </div>
 </header>
 
@@ -209,32 +310,77 @@
   <section id="flashcards" class="panel active">
     <div class="card">
       <div class="row" style="justify-content: space-between;">
-        <span id="cardCounter" class="muted">Card 1 de 1</span>
-        <button id="speakCardBtn" class="primary">🔊 Ouvir Pronúncia</button>
+        <span id="cardCounter" style="font-weight:600;">Card 1 de 1</span>
+        <button id="speakCardBtn" class="primary">🔊 Ouvir Palavra</button>
       </div>
-      <div id="flashcardBox" class="flashcard-box">
-        <div id="cardHebrew" class="hebrew hebrew-xl">שָׁלוֹם</div>
-        <div id="cardHint" class="muted">(Toque no cartão para revelar)</div>
+
+      <div class="progress-track">
+        <div id="cardProgressFill" class="progress-fill"></div>
+      </div>
+
+      <div id="flashcardBox" class="flashcard-box" title="Toque no cartão para mostrar a tradução">
+        <div class="dual-script">
+          <span class="script-tag">Imprensa (Dfus)</span>
+          <div id="cardHebrew" class="hebrew hebrew-xl">שָׁלוֹם</div>
+        </div>
+        <div class="dual-script">
+          <span class="script-tag">Cursiva (Ktav)</span>
+          <div id="cardHebrewCursive" class="hebrew-cursive hebrew-cursive-xl">שָׁלוֹם</div>
+        </div>
+
+        <div id="cardHint" class="muted">👆 Toque no cartão para revelar a tradução e a frase de exemplo</div>
+
         <div id="cardBack" style="display:none; width:100%;">
           <div id="cardTranslit" style="font-size:1.25rem; font-weight:700; color:#60a5fa;"></div>
-          <div id="cardPt" style="font-size:1.15rem; margin:6px 0;"></div>
-          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+          <div id="cardPt" style="font-size:1.15rem; margin:4px 0;"></div>
+
+          <div class="phrase-box" onclick="event.stopPropagation()">
+            <div class="row" style="justify-content: space-between; margin-bottom:6px;">
+              <span class="script-tag">Frase de Exemplo</span>
+              <button id="speakPhraseBtn" class="primary" style="padding:5px 10px; font-size:0.82rem;">🔊 Ouvir Frase</button>
+            </div>
             <div id="cardExHe" class="hebrew hebrew-md"></div>
-            <div id="cardExPt" class="muted"></div>
+            <div id="cardExHeCursive" class="hebrew-cursive hebrew-cursive-md"></div>
+            <div id="cardExPt" class="muted" style="margin-top:4px;"></div>
           </div>
         </div>
       </div>
-      <div class="srs-actions">
-        <button class="btn-hard" onclick="rateCard(1)">Difícil (Rever logo)</button>
-        <button class="btn-good" onclick="rateCard(2)">Bom (+1 dia)</button>
-        <button class="btn-easy" onclick="rateCard(3)">Fácil (+4 dias)</button>
+
+      <div class="card-nav">
+        <button onclick="prevCard()">⬅️ Anterior</button>
+        <span id="cardNavHint" class="muted" style="font-size:0.8rem;">Use as setas ou avalie abaixo</span>
+        <button onclick="nextCard()">Próximo ➡️</button>
       </div>
+
+      <div class="srs-actions">
+        <button class="btn-hard" onclick="rateCard(1)">
+          <span>Difícil</span>
+          <small>Rever logo</small>
+        </button>
+        <button class="btn-good" onclick="rateCard(2)">
+          <span>Bom</span>
+          <small>Revisar em 1 dia</small>
+        </button>
+        <button class="btn-easy" onclick="rateCard(3)">
+          <span>Fácil</span>
+          <small>Revisar em 4 dias</small>
+        </button>
+      </div>
+
       <div class="complete-bar">
         <span id="lessonStatusText" class="muted">Em andamento</span>
         <div class="row">
-          <button onclick="redoCurrentLesson()">🔄 Refazer Lição</button>
-          <button id="completeAndNextBtn" class="accent" onclick="completeCurrentLesson()">✅ Concluir e Avançar</button>
+          <button onclick="redoCurrentLesson()" title="Volta para o primeiro card desta lição">🔄 Refazer Lição</button>
+          <button id="completeAndNextBtn" class="accent" onclick="completeCurrentLesson()" title="Marca a lição atual como concluída (✅) e abre a próxima">✅ Concluir Lição</button>
         </div>
+      </div>
+
+      <div class="help-strip">
+        <strong>ℹ️ Guia rápido:</strong>
+        <strong>⬅️ / ➡️</strong> troca apenas de card •
+        <strong>Difícil / Bom / Fácil</strong> salva sua memória e já pula ao próximo card •
+        <strong>🔄 Refazer Lição</strong> volta ao Card 1 •
+        <strong>✅ Concluir Lição</strong> marca esta aula como terminada (✅) no menu e abre a próxima (ou gera uma nova via IA).
       </div>
     </div>
   </section>
@@ -262,13 +408,18 @@
         <button id="modeWordBtn" onclick="setWriteMode('word')">📝 Palavra da Lição</button>
         <button id="modeFreeBtn" onclick="setWriteMode('free')">📓 Livre (Caderno)</button>
       </div>
-      <p class="muted" id="letterGuideInfo" style="margin:6px 0 10px; text-align:center;"></p>
       <div class="row" style="justify-content:center; margin-bottom:8px;">
         <select id="letterSelect"></select>
         <select id="wordSelect" style="display:none;"></select>
-        <button onclick="clearCanvas()">🗑️ Limpar Quadro</button>
-        <button onclick="downloadDrawing()">💾 Salvar Rascunho</button>
+        <select id="guideScriptSelect" title="Estilo do guia ao fundo">
+          <option value="both">Guia: Imprensa + Cursiva</option>
+          <option value="print">Guia: Só Imprensa (Dfus)</option>
+          <option value="cursive">Guia: Só Cursiva (Ktav)</option>
+        </select>
+        <button onclick="clearCanvas()">🗑️ Limpar</button>
+        <button onclick="downloadDrawing()">💾 Salvar</button>
       </div>
+      <p class="muted" id="letterGuideInfo" style="margin:4px 0 8px; text-align:center;"></p>
       <canvas id="drawCanvas" width="640" height="260"></canvas>
     </div>
   </section>
@@ -280,10 +431,14 @@
         <h3>Treino de Ditado Offline</h3>
         <button id="dictationPlayBtn" class="primary">🔊 Ouvir Palavra</button>
       </div>
-      <p class="muted" style="margin:8px 0;">Ouça o áudio em hebraico e escreva usando o teclado virtual abaixo (amarelo = letras finais <em>Sofit</em>):</p>
+      <p class="muted" style="margin:8px 0;">Ouça o áudio e escreva usando o teclado abaixo. Cada tecla mostra a letra <strong>impressa</strong> (em cima) e a <strong>cursiva</strong> (amarela embaixo). Borda amarela = letras finais <em>Sofit</em>.</p>
       <div class="dictation-bar">
         <input id="dictationInput" class="hebrew hebrew-lg" placeholder="הקלד כאן..." />
         <button class="accent" onclick="checkDictation()">Verificar</button>
+      </div>
+      <div class="cursive-preview">
+        <span class="script-tag">Prévia Cursiva (Ktav)</span>
+        <span id="dictationCursivePreview" class="hebrew-cursive hebrew-cursive-md"></span>
       </div>
       <div id="dictationFeedback" style="font-weight:600; min-height:24px;"></div>
       <div id="hebrewKeyboard" class="kbd"></div>
@@ -330,7 +485,7 @@
       <div class="row" style="justify-content: space-between;">
         <div>
           <h3>3. Atualização do Aplicativo</h3>
-          <p class="muted">Versão instalada neste dispositivo: <strong id="currentVersionText">v6</strong></p>
+          <p class="muted">Versão instalada neste dispositivo: <strong id="currentVersionText">v7</strong></p>
         </div>
         <button onclick="checkAndForceUpdate()">🔄 Verificar Atualização</button>
       </div>
@@ -351,7 +506,7 @@
 </main>
 
 <script>
-  const APP_VERSION = 'v6';
+  const APP_VERSION = 'v7';
   const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
   let swRegistration = null;
@@ -429,13 +584,15 @@
     document.getElementById('ghGistId').value = localStorage.getItem('ivrit_gh_gist') || '';
     document.getElementById('geminiApiKey').value = localStorage.getItem('ivrit_gemini_key') || '';
 
-    // Migra automaticamente o modelo antigo descontinuado
     let savedModel = localStorage.getItem('ivrit_gemini_model') || DEFAULT_MODEL;
     if (savedModel === 'gemini-2.5-flash') {
       savedModel = DEFAULT_MODEL;
       localStorage.setItem('ivrit_gemini_model', savedModel);
     }
     document.getElementById('geminiModel').value = savedModel;
+
+    document.getElementById('guideScriptSelect').onchange = drawGuide;
+    document.getElementById('dictationInput').addEventListener('input', updateDictationPreview);
 
     buildKeyboard();
     setupCanvas();
@@ -478,6 +635,10 @@
     }
   }
 
+  function stripNikud(str) {
+    return (str || '').replace(/[\u0591-\u05C7]/g, '');
+  }
+
   function populateLessonSelect() {
     const sel = document.getElementById('lessonSelect');
     sel.innerHTML = '';
@@ -500,7 +661,7 @@
       : 'Em andamento';
     document.getElementById('completeAndNextBtn').textContent = isDone
       ? '➡️ Próxima Lição'
-      : '✅ Concluir e Avançar';
+      : '✅ Concluir Lição';
   }
 
   function redoCurrentLesson() {
@@ -556,8 +717,8 @@
 
   function speakHebrew(text) {
     stopDialogPlayback();
-    if (!('speechSynthesis' in window)) return;
-    const utter = new SpeechSynthesisUtterance(text);
+    if (!text || !('speechSynthesis' in window)) return;
+    const utter = new SpeechSynthesisUtterance(stripNikud(text));
     utter.lang = 'he-IL';
     utter.rate = slowSpeech ? 0.65 : 0.95;
     const heVoice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().includes('he'));
@@ -569,49 +730,90 @@
   function renderCard() {
     const l = lessons[currentLessonId];
     if (!l || !l.flashcards || !l.flashcards.length) return;
-    const c = l.flashcards[cardIndex % l.flashcards.length];
-    document.getElementById('cardCounter').textContent = `Card ${(cardIndex % l.flashcards.length) + 1} de ${l.flashcards.length}`;
-    document.getElementById('cardHebrew').textContent = showNikud ? c.hebraico_nikud : c.hebraico_limpo;
+    const total = l.flashcards.length;
+    const idx = ((cardIndex % total) + total) % total;
+    cardIndex = idx;
+    const c = l.flashcards[idx];
+
+    document.getElementById('cardCounter').textContent = `Card ${idx + 1} de ${total}`;
+    document.getElementById('cardProgressFill').style.width = `${((idx + 1) / total) * 100}%`;
+
+    const wordText = showNikud ? c.hebraico_nikud : c.hebraico_limpo;
+    document.getElementById('cardHebrew').textContent = wordText;
+    document.getElementById('cardHebrewCursive').textContent = wordText;
     document.getElementById('cardTranslit').textContent = c.transliteracao;
     document.getElementById('cardPt').textContent = c.portugues;
-    document.getElementById('cardExHe').textContent = showNikud ? (c.exemplo_frase_nikud || '') : (c.exemplo_frase_nikud || '').replace(/[\u0591-\u05C7]/g, '');
+
+    const exText = showNikud ? (c.exemplo_frase_nikud || '') : stripNikud(c.exemplo_frase_nikud || '');
+    document.getElementById('cardExHe').textContent = exText;
+    document.getElementById('cardExHeCursive').textContent = exText;
     document.getElementById('cardExPt').textContent = c.exemplo_traducao || '';
+    document.getElementById('speakPhraseBtn').style.display = exText ? 'inline-block' : 'none';
+
     document.getElementById('cardBack').style.display = 'none';
     document.getElementById('cardHint').style.display = 'block';
   }
 
+  function nextCard() {
+    const total = lessons[currentLessonId].flashcards.length;
+    cardIndex = (cardIndex + 1) % total;
+    renderCard();
+  }
+
+  function prevCard() {
+    const total = lessons[currentLessonId].flashcards.length;
+    cardIndex = (cardIndex - 1 + total) % total;
+    renderCard();
+  }
+
   document.getElementById('flashcardBox').onclick = () => {
-    document.getElementById('cardBack').style.display = 'block';
-    document.getElementById('cardHint').style.display = 'none';
-    speakHebrew(lessons[currentLessonId].flashcards[cardIndex].hebraico_limpo);
+    const back = document.getElementById('cardBack');
+    const hint = document.getElementById('cardHint');
+    if (back.style.display === 'none') {
+      back.style.display = 'block';
+      hint.style.display = 'none';
+      speakHebrew(lessons[currentLessonId].flashcards[cardIndex].hebraico_limpo);
+    } else {
+      back.style.display = 'none';
+      hint.style.display = 'block';
+    }
   };
 
   document.getElementById('speakCardBtn').onclick = () => {
     speakHebrew(lessons[currentLessonId].flashcards[cardIndex].hebraico_limpo);
   };
 
+  document.getElementById('speakPhraseBtn').onclick = () => {
+    const c = lessons[currentLessonId].flashcards[cardIndex];
+    speakHebrew(c.exemplo_frase_nikud || '');
+  };
+
   function rateCard(level) {
     const c = lessons[currentLessonId].flashcards[cardIndex];
     progress[c.id] = { level, updated: Date.now() };
     localStorage.setItem('ivrit_progress', JSON.stringify(progress));
-    cardIndex = (cardIndex + 1) % lessons[currentLessonId].flashcards.length;
-    renderCard();
+    nextCard();
   }
 
   // --- DIÁLOGO ---
   function renderDialog() {
     const box = document.getElementById('dialogContainer');
     const lines = (lessons[currentLessonId] && lessons[currentLessonId].dialogo) || [];
-    box.innerHTML = lines.map((line) => `
+    box.innerHTML = lines.map((line) => {
+      const txt = showNikud ? line.hebraico_nikud : line.hebraico_limpo;
+      return `
       <div class="dialog-line">
         <div>
-          <div class="hebrew hebrew-md">${showNikud ? line.hebraico_nikud : line.hebraico_limpo}</div>
+          <div class="dual-script-inline">
+            <div class="hebrew hebrew-md">${txt}</div>
+            <div class="hebrew-cursive hebrew-cursive-md">${txt}</div>
+          </div>
           <div style="color:#60a5fa; font-size:0.9rem;">${line.transliteracao}</div>
           <div class="muted"><strong>${line.falante}:</strong> ${line.portugues}</div>
         </div>
         <button onclick="speakHebrew('${line.hebraico_limpo.replace(/'/g, "\\'")}')">🔊</button>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   }
 
   document.getElementById('playAllDialogBtn').onclick = () => {
@@ -629,7 +831,7 @@
       if (lineEls[idx]) lineEls[idx].style.background = 'rgba(59, 130, 246, 0.18)';
 
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(lines[idx].hebraico_limpo);
+      const utter = new SpeechSynthesisUtterance(stripNikud(lines[idx].hebraico_limpo));
       utter.lang = 'he-IL';
       utter.rate = slowSpeech ? 0.65 : 0.95;
       const heVoice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().includes('he'));
@@ -663,6 +865,7 @@
     document.getElementById('modeFreeBtn').classList.toggle('active', mode === 'free');
     document.getElementById('letterSelect').style.display = mode === 'letter' ? 'inline-block' : 'none';
     document.getElementById('wordSelect').style.display = mode === 'word' ? 'inline-block' : 'none';
+    document.getElementById('guideScriptSelect').style.display = mode === 'free' ? 'none' : 'inline-block';
     document.getElementById('speakWriteBtn').style.display = mode === 'word' ? 'inline-block' : 'none';
     drawGuide();
   }
@@ -709,28 +912,58 @@
     const canvas = document.getElementById('drawCanvas');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const info = document.getElementById('letterGuideInfo');
+    const scriptMode = document.getElementById('guideScriptSelect').value;
+
+    const PRINT_FONT = '"Noto Sans Hebrew", Arial, sans-serif';
+    const CURSIVE_FONT = '"Gveret Levin", "Dana Yad", "Playpen Sans Hebrew", "Amatic SC", cursive';
 
     if (writeMode === 'letter') {
       const letras = (lessons[currentLessonId] && lessons[currentLessonId].letras_foco) || [];
       const item = letras[document.getElementById('letterSelect').value || 0];
       if (!item) return;
       info.textContent = `Som: ${item.som} | Dica: ${item.dica_escrita}`;
-      ctx.font = '160px Arial';
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(item.letra, canvas.width / 2, canvas.height / 2);
+      if (scriptMode === 'both') {
+        ctx.font = `120px ${PRINT_FONT}`;
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.fillText(item.letra, canvas.width * 0.68, canvas.height / 2);
+
+        ctx.font = `130px ${CURSIVE_FONT}`;
+        ctx.fillStyle = 'rgba(252, 211, 77, 0.25)';
+        ctx.fillText(item.letra, canvas.width * 0.32, canvas.height / 2);
+
+        ctx.font = '13px sans-serif';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+        ctx.fillText('Imprensa (Dfus)', canvas.width * 0.68, 28);
+        ctx.fillStyle = 'rgba(252, 211, 77, 0.75)';
+        ctx.fillText('Cursiva (Ktav)', canvas.width * 0.32, 28);
+      } else {
+        ctx.font = `160px ${scriptMode === 'cursive' ? CURSIVE_FONT : PRINT_FONT}`;
+        ctx.fillStyle = scriptMode === 'cursive' ? 'rgba(252, 211, 77, 0.24)' : 'rgba(148, 163, 184, 0.20)';
+        ctx.fillText(item.letra, canvas.width / 2, canvas.height / 2);
+      }
     } else if (writeMode === 'word') {
       const cards = (lessons[currentLessonId] && lessons[currentLessonId].flashcards) || [];
       const item = cards[document.getElementById('wordSelect').value || 0];
       if (!item) return;
-      info.textContent = `${item.transliteracao} — "${item.portugues}" (escreva por cima da palavra)`;
+      const word = showNikud ? item.hebraico_nikud : item.hebraico_limpo;
+      info.textContent = `${item.transliteracao} — "${item.portugues}"`;
       drawNotebookLines(canvas);
-      ctx.font = '96px Arial';
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(showNikud ? item.hebraico_nikud : item.hebraico_limpo, canvas.width / 2, canvas.height / 2);
+      if (scriptMode === 'both') {
+        ctx.font = `76px ${PRINT_FONT}`;
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.fillText(word, canvas.width / 2, 95);
+        ctx.font = `86px ${CURSIVE_FONT}`;
+        ctx.fillStyle = 'rgba(252, 211, 77, 0.25)';
+        ctx.fillText(word, canvas.width / 2, 185);
+      } else {
+        ctx.font = `96px ${scriptMode === 'cursive' ? CURSIVE_FONT : PRINT_FONT}`;
+        ctx.fillStyle = scriptMode === 'cursive' ? 'rgba(252, 211, 77, 0.24)' : 'rgba(148, 163, 184, 0.20)';
+        ctx.fillText(word, canvas.width / 2, canvas.height / 2);
+      }
     } else {
       info.textContent = 'Caderno digital livre: pratique palavras e frases da direita para a esquerda sem papel.';
       drawNotebookLines(canvas);
@@ -747,7 +980,7 @@
     a.click();
   }
 
-  // --- DITADO & TECLADO VIRTUAL ---
+  // --- DITADO & TECLADO VIRTUAL (DUPLA GRAFIA) ---
   function buildKeyboard() {
     const keys = [
       { k: 'א' }, { k: 'ב' }, { k: 'ג' }, { k: 'ד' }, { k: 'ה' }, { k: 'ו' }, { k: 'ז' }, { k: 'ח' }, { k: 'ט' },
@@ -757,27 +990,46 @@
     const container = document.getElementById('hebrewKeyboard');
     keys.forEach(item => {
       const b = document.createElement('button');
-      b.textContent = item.k;
       if (item.s) b.className = 'sofit';
-      b.onclick = () => { document.getElementById('dictationInput').value += item.k; };
+      b.innerHTML = `<span class="k-print">${item.k}</span><span class="k-curs">${item.k}</span>`;
+      b.onclick = () => {
+        document.getElementById('dictationInput').value += item.k;
+        updateDictationPreview();
+      };
       container.appendChild(b);
     });
 
     const space = document.createElement('button');
     space.textContent = 'Espaço'; space.className = 'kbd-action'; space.style.gridColumn = 'span 3';
-    space.onclick = () => { document.getElementById('dictationInput').value += ' '; };
+    space.onclick = () => {
+      document.getElementById('dictationInput').value += ' ';
+      updateDictationPreview();
+    };
 
     const del = document.createElement('button');
     del.textContent = '⌫ Apagar'; del.className = 'kbd-action'; del.style.gridColumn = 'span 3';
-    del.onclick = () => { const inp = document.getElementById('dictationInput'); inp.value = inp.value.slice(0, -1); };
+    del.onclick = () => {
+      const inp = document.getElementById('dictationInput');
+      inp.value = inp.value.slice(0, -1);
+      updateDictationPreview();
+    };
 
     const clearAll = document.createElement('button');
     clearAll.textContent = '🗑️ Limpar Tudo'; clearAll.className = 'kbd-action danger-outline'; clearAll.style.gridColumn = 'span 3';
-    clearAll.onclick = () => { document.getElementById('dictationInput').value = ''; document.getElementById('dictationFeedback').textContent = ''; };
+    clearAll.onclick = () => {
+      document.getElementById('dictationInput').value = '';
+      document.getElementById('dictationFeedback').textContent = '';
+      updateDictationPreview();
+    };
 
     container.appendChild(space);
     container.appendChild(del);
     container.appendChild(clearAll);
+  }
+
+  function updateDictationPreview() {
+    document.getElementById('dictationCursivePreview').textContent =
+      document.getElementById('dictationInput').value;
   }
 
   function pickDictationWord() {
@@ -785,6 +1037,7 @@
     dictationTarget = cards[Math.floor(Math.random() * cards.length)];
     document.getElementById('dictationInput').value = '';
     document.getElementById('dictationFeedback').textContent = '';
+    updateDictationPreview();
   }
 
   document.getElementById('dictationPlayBtn').onclick = () => {
