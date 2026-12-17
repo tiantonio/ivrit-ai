@@ -58,6 +58,7 @@
     }
     button { cursor: pointer; transition: 0.15s; font-weight: 600; }
     button:hover { background: var(--card-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary { background: var(--primary); border-color: var(--primary); }
     button.primary:hover { background: var(--primary-hover); }
     button.accent { background: var(--accent); border-color: var(--accent); color: #06281e; }
@@ -159,6 +160,16 @@
     .dialog-line:last-child { border-bottom: none; }
     .muted { color: var(--muted); font-size: 0.88rem; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .complete-bar {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
     textarea { width: 100%; min-height: 110px; font-family: monospace; font-size: 0.82rem; }
   </style>
 </head>
@@ -181,7 +192,7 @@
   <button class="tab-btn" data-tab="dialogo">💬 Diálogo</button>
   <button class="tab-btn" data-tab="escrita">✍️ Caligrafia</button>
   <button class="tab-btn" data-tab="ditado">🎧 Ditado & Teclado</button>
-  <button class="tab-btn" data-tab="dados">⚙️ Lições & Sync</button>
+  <button class="tab-btn" data-tab="dados">⚙️ Lições & IA</button>
 </nav>
 
 <main>
@@ -208,6 +219,10 @@
         <button class="btn-hard" onclick="rateCard(1)">Difícil (Rever logo)</button>
         <button class="btn-good" onclick="rateCard(2)">Bom (+1 dia)</button>
         <button class="btn-easy" onclick="rateCard(3)">Fácil (+4 dias)</button>
+      </div>
+      <div class="complete-bar">
+        <span id="lessonStatusText" class="muted">Em andamento</span>
+        <button id="completeAndNextBtn" class="accent" onclick="completeCurrentLesson()">✅ Concluir Lição</button>
       </div>
     </div>
   </section>
@@ -253,20 +268,25 @@
     </div>
   </section>
 
-  <!-- ABA 5: IMPORTAR JSON & SYNC GITHUB GIST -->
+  <!-- ABA 5: IA AUTOMÁTICA, IMPORTAÇÃO & SYNC -->
   <section id="dados" class="panel">
     <div class="card">
-      <h3>1. Importar Nova Lição (JSON do Gemini ou Claude)</h3>
-      <p class="muted" style="margin:6px 0 10px;">Cole o JSON gerado pelo comando <code>EXPORTAR JSON</code> para salvar offline neste dispositivo:</p>
-      <textarea id="jsonImportArea" placeholder='{"licao_id": 2, "titulo": "...", ...}'></textarea>
-      <div class="row" style="margin-top:10px;">
-        <button class="primary" onclick="importLessonJson()">💾 Salvar Lição Offline</button>
+      <h3>✨ 1. Gerador Automático de Lições (API Gemini Gratuita)</h3>
+      <p class="muted" style="margin:6px 0 10px;">Configure sua chave gratuita do Google AI Studio uma única vez. O app envia o que você já aprendeu e cria a próxima lição sozinho (salva offline automaticamente).</p>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <input id="geminiApiKey" type="password" placeholder="Gemini API Key (AIza...)" />
+        <input id="geminiModel" type="text" placeholder="Modelo (ex: gemini-2.5-flash)" value="gemini-2.5-flash" />
       </div>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="customTopicInput" type="text" style="flex:1; min-width:200px;" placeholder="Tema opcional (ex: Café em Tel Aviv, Aeroporto...)" />
+        <button id="generateNextBtn" class="primary" onclick="generateNextLessonWithAI()">✨ Gerar Próxima Lição</button>
+      </div>
+      <p id="aiStatus" class="muted"></p>
     </div>
 
     <div class="card">
-      <h3>2. Sincronizar Progresso entre Dispositivos (GitHub Gist Gratuito)</h3>
-      <p class="muted" style="margin:6px 0 10px;">Use um Token do GitHub (permissão <code>gist</code>) para sincronizar seus flashcards e lições entre celular, casa e trabalho:</p>
+      <h3>2. Sincronizar Progresso e Lições (GitHub Gist Gratuito)</h3>
+      <p class="muted" style="margin:6px 0 10px;">Sincronize entre celular, casa e trabalho. Sua chave do Gemini nunca é enviada para o Gist.</p>
       <div class="grid-2" style="margin-bottom:10px;">
         <input id="ghToken" type="password" placeholder="GitHub Personal Access Token (ghp_...)" />
         <input id="ghGistId" type="text" placeholder="Gist ID (deixe vazio para criar novo)" />
@@ -276,6 +296,15 @@
         <button onclick="syncPull()">⬇️ Baixar Progresso</button>
       </div>
       <p id="syncStatus" class="muted" style="margin-top:8px;"></p>
+    </div>
+
+    <div class="card">
+      <h3>3. Importar Lição Manual (Opcional)</h3>
+      <p class="muted" style="margin:6px 0 10px;">Cole o JSON gerado pelo comando <code>EXPORTAR JSON</code> caso queira adicionar uma aula manualmente:</p>
+      <textarea id="jsonImportArea" placeholder='{"licao_id": 2, "titulo": "...", ...}'></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button onclick="importLessonJson()">💾 Salvar Lição Offline</button>
+      </div>
     </div>
   </section>
 </main>
@@ -290,6 +319,7 @@
   let isPlayingDialog = false;
   let dictationTarget = null;
   let progress = JSON.parse(localStorage.getItem('ivrit_progress') || '{}');
+  if (!Array.isArray(progress._completed)) progress._completed = [];
 
   const FALLBACK_LESSON = {
     licao_id: 1,
@@ -319,13 +349,14 @@
     const savedLessons = JSON.parse(localStorage.getItem('ivrit_lessons') || '{}');
     lessons = { 1: FALLBACK_LESSON, ...savedLessons };
 
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 20; i++) {
       const num = String(i).padStart(2, '0');
       try {
         const res = await fetch(`./data/licao-${num}.json`);
         if (res.ok) {
           const data = await res.json();
-          lessons[data.licao_id || i] = data;
+          const lid = Number(data.licao_id || i);
+          if (!savedLessons[lid]) lessons[lid] = data;
         }
       } catch (e) {}
     }
@@ -333,11 +364,14 @@
 
     document.getElementById('ghToken').value = localStorage.getItem('ivrit_gh_token') || '';
     document.getElementById('ghGistId').value = localStorage.getItem('ivrit_gh_gist') || '';
+    document.getElementById('geminiApiKey').value = localStorage.getItem('ivrit_gemini_key') || '';
+    document.getElementById('geminiModel').value = localStorage.getItem('ivrit_gemini_model') || 'gemini-2.5-flash';
 
     buildKeyboard();
     setupCanvas();
     populateLessonSelect();
-    loadLesson(Object.keys(lessons)[0]);
+    const ids = Object.keys(lessons).map(Number).sort((a, b) => a - b);
+    loadLesson(ids[0] || 1);
   }
 
   function updateNetStatus() {
@@ -354,13 +388,49 @@
   function populateLessonSelect() {
     const sel = document.getElementById('lessonSelect');
     sel.innerHTML = '';
-    Object.values(lessons).forEach(l => {
+    const sorted = Object.values(lessons).sort((a, b) => Number(a.licao_id) - Number(b.licao_id));
+    sorted.forEach(l => {
+      const done = progress._completed.includes(Number(l.licao_id)) ? ' ✅' : '';
       const opt = document.createElement('option');
       opt.value = l.licao_id;
-      opt.textContent = `Lição ${l.licao_id}: ${l.titulo}`;
+      opt.textContent = `Lição ${l.licao_id}: ${l.titulo}${done}`;
       sel.appendChild(opt);
     });
+    sel.value = currentLessonId;
     sel.onchange = (e) => loadLesson(Number(e.target.value));
+  }
+
+  function updateLessonStatusUI() {
+    const isDone = progress._completed.includes(Number(currentLessonId));
+    document.getElementById('lessonStatusText').textContent = isDone
+      ? '✅ Lição concluída!'
+      : 'Em andamento';
+    document.getElementById('completeAndNextBtn').textContent = isDone
+      ? '➡️ Próxima Lição'
+      : '✅ Concluir e Avançar';
+  }
+
+  function completeCurrentLesson() {
+    const id = Number(currentLessonId);
+    if (!progress._completed.includes(id)) {
+      progress._completed.push(id);
+      localStorage.setItem('ivrit_progress', JSON.stringify(progress));
+    }
+    populateLessonSelect();
+
+    const ids = Object.keys(lessons).map(Number).sort((a, b) => a - b);
+    const nextId = ids.find(x => x > id);
+    if (nextId) {
+      loadLesson(nextId);
+    } else {
+      updateLessonStatusUI();
+      if (navigator.onLine && localStorage.getItem('ivrit_gemini_key')) {
+        document.querySelector('[data-tab="dados"]').click();
+        generateNextLessonWithAI();
+      } else {
+        alert('Parabéns! Você concluiu todas as lições disponíveis offline.');
+      }
+    }
   }
 
   function stopDialogPlayback() {
@@ -373,8 +443,10 @@
 
   function loadLesson(id) {
     stopDialogPlayback();
-    currentLessonId = id;
+    currentLessonId = Number(id);
     cardIndex = 0;
+    document.getElementById('lessonSelect').value = currentLessonId;
+    updateLessonStatusUI();
     renderCard();
     renderDialog();
     populateLetters();
@@ -400,6 +472,7 @@
   // --- FLASHCARDS ---
   function renderCard() {
     const l = lessons[currentLessonId];
+    if (!l) return;
     const cards = l.flashcards || [];
     if (!cards.length) return;
     const c = cards[cardIndex % cards.length];
@@ -436,7 +509,7 @@
   // --- DIÁLOGO ---
   function renderDialog() {
     const box = document.getElementById('dialogContainer');
-    const lines = lessons[currentLessonId].dialogo || [];
+    const lines = (lessons[currentLessonId] && lessons[currentLessonId].dialogo) || [];
     box.innerHTML = lines.map((line) => `
       <div class="dialog-line">
         <div>
@@ -454,8 +527,7 @@
       stopDialogPlayback();
       return;
     }
-
-    const lines = lessons[currentLessonId].dialogo || [];
+    const lines = (lessons[currentLessonId] && lessons[currentLessonId].dialogo) || [];
     if (!lines.length || !('speechSynthesis' in window)) return;
 
     isPlayingDialog = true;
@@ -468,7 +540,6 @@
         stopDialogPlayback();
         return;
       }
-
       const lineEls = document.querySelectorAll('.dialog-line');
       lineEls.forEach(el => el.style.background = '');
       if (lineEls[idx]) lineEls[idx].style.background = 'rgba(59, 130, 246, 0.18)';
@@ -486,10 +557,8 @@
         if (isPlayingDialog) setTimeout(playNextLine, 450);
       };
       utter.onerror = () => stopDialogPlayback();
-
       window.speechSynthesis.speak(utter);
     }
-
     playNextLine();
   };
 
@@ -497,7 +566,7 @@
   let ctx, drawing = false;
   function populateLetters() {
     const sel = document.getElementById('letterSelect');
-    const letras = lessons[currentLessonId].letras_foco || [];
+    const letras = (lessons[currentLessonId] && lessons[currentLessonId].letras_foco) || [];
     sel.innerHTML = letras.map((l, i) => `<option value="${i}">${l.letra} — ${l.nome}</option>`).join('');
     sel.onchange = drawGuideLetter;
     drawGuideLetter();
@@ -527,7 +596,7 @@
   function drawGuideLetter() {
     const canvas = document.getElementById('drawCanvas');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const letras = lessons[currentLessonId].letras_foco || [];
+    const letras = (lessons[currentLessonId] && lessons[currentLessonId].letras_foco) || [];
     const idx = document.getElementById('letterSelect').value || 0;
     const item = letras[idx];
     if (!item) return;
@@ -587,7 +656,7 @@
   }
 
   function pickDictationWord() {
-    const cards = lessons[currentLessonId].flashcards || [];
+    const cards = (lessons[currentLessonId] && lessons[currentLessonId].flashcards) || [];
     dictationTarget = cards[Math.floor(Math.random() * cards.length)];
     document.getElementById('dictationInput').value = '';
     document.getElementById('dictationFeedback').textContent = '';
@@ -612,7 +681,7 @@
     }
   }
 
-  // --- CONTROLES DE INTERFACE & IMPORTAÇÃO ---
+  // --- CONTROLES DE INTERFACE ---
   document.getElementById('toggleNikudBtn').onclick = (e) => {
     showNikud = !showNikud;
     e.target.textContent = showNikud ? '👁️ Com Nikud' : '🇮🇱 Israel Real (Sem Nikud)';
@@ -633,6 +702,102 @@
       document.getElementById(btn.dataset.tab).classList.add('active');
     };
   });
+
+  // --- GERADOR AUTOMÁTICO VIA API GEMINI ---
+  async function generateNextLessonWithAI() {
+    const apiKey = document.getElementById('geminiApiKey').value.trim();
+    const model = (document.getElementById('geminiModel').value.trim() || 'gemini-2.5-flash');
+    const customTopic = document.getElementById('customTopicInput').value.trim();
+    const status = document.getElementById('aiStatus');
+    const btn = document.getElementById('generateNextBtn');
+
+    if (!apiKey) {
+      status.textContent = '⚠️ Informe sua Gemini API Key gratuita do Google AI Studio.';
+      return;
+    }
+    if (!navigator.onLine) {
+      status.textContent = '⚠️ Conecte-se à internet apenas para gerar a nova lição (depois ela fica offline).';
+      return;
+    }
+
+    localStorage.setItem('ivrit_gemini_key', apiKey);
+    localStorage.setItem('ivrit_gemini_model', model);
+
+    const ids = Object.keys(lessons).map(Number);
+    const nextId = Math.max(0, ...ids) + 1;
+    const learnedLetters = [...new Set(Object.values(lessons).flatMap(l => (l.letras_foco || []).map(x => x.letra)))];
+    const learnedWords = [...new Set(Object.values(lessons).flatMap(l => (l.flashcards || []).map(c => c.hebraico_limpo)))];
+    const prefix = `L${String(nextId).padStart(2, '0')}`;
+
+    const prompt = `Você é um tutor nativo de Hebraico Moderno ensinando um aluno brasileiro (gênero masculino).
+Gere a Lição ${nextId} ${customTopic ? `com o tema "${customTopic}"` : 'seguindo progressão lógica do A0 ao B2'}.
+Letras já estudadas: ${learnedLetters.join(', ') || 'nenhuma'}.
+Palavras já vistas (evite repetir como foco principal): ${learnedWords.slice(-60).join(', ')}.
+
+Responda EXCLUSIVAMENTE com um JSON válido (sem markdown, sem crases, sem texto antes ou depois) neste schema:
+{
+  "licao_id": ${nextId},
+  "titulo": "Título curto em português",
+  "nivel": "${nextId <= 10 ? 'A0' : nextId <= 20 ? 'A1' : 'A2'}",
+  "letras_foco": [
+    { "letra": "ב", "nome": "Bet", "som": "B/V", "sofit": null, "dica_escrita": "dica curta" }
+  ],
+  "flashcards": [
+    {
+      "id": "${prefix}_01",
+      "hebraico_nikud": "palavra com nikud",
+      "hebraico_limpo": "palavra sem nikud",
+      "transliteracao": "fonética em PT com tônica em MAIÚSCULAS",
+      "portugues": "tradução natural",
+      "exemplo_frase_nikud": "frase curta com nikud",
+      "exemplo_traducao": "tradução da frase"
+    }
+  ],
+  "dialogo": [
+    {
+      "falante": "A",
+      "hebraico_nikud": "fala com nikud",
+      "hebraico_limpo": "fala sem nikud",
+      "transliteracao": "fonética",
+      "portugues": "tradução"
+    }
+  ]
+}
+Inclua 2 a 3 letras em letras_foco, 6 a 8 itens em flashcards e 4 a 6 linhas em dialogo.`;
+
+    btn.disabled = true;
+    status.textContent = `⏳ Gerando Lição ${nextId} com IA...`;
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error((data.error && data.error.message) || 'Erro na API');
+
+      const rawText = data.candidates[0].content.parts[0].text;
+      const cleanText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+      const newLesson = JSON.parse(cleanText);
+      newLesson.licao_id = nextId;
+
+      lessons[nextId] = newLesson;
+      localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+      document.getElementById('customTopicInput').value = '';
+      populateLessonSelect();
+      loadLesson(nextId);
+      status.textContent = `✅ Lição ${nextId} ("${newLesson.titulo}") criada e salva offline!`;
+      document.querySelector('[data-tab="flashcards"]').click();
+    } catch (err) {
+      status.textContent = `❌ Erro ao gerar: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
 
   function importLessonJson() {
     try {
@@ -676,7 +841,7 @@
     if (res.ok) {
       document.getElementById('ghGistId').value = data.id;
       localStorage.setItem('ivrit_gh_gist', data.id);
-      status.textContent = `✅ Sincronizado! Anote seu Gist ID para os outros aparelhos: ${data.id}`;
+      status.textContent = `✅ Sincronizado! Gist ID: ${data.id}`;
     } else {
       status.textContent = `❌ Erro: ${data.message}`;
     }
@@ -698,6 +863,7 @@
     if (res.ok && data.files['ivrit-sync.json']) {
       const parsed = JSON.parse(data.files['ivrit-sync.json'].content);
       progress = parsed.progress || {};
+      if (!Array.isArray(progress._completed)) progress._completed = [];
       lessons = { ...lessons, ...(parsed.lessons || {}) };
       localStorage.setItem('ivrit_progress', JSON.stringify(progress));
       localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
