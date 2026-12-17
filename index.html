@@ -558,3 +558,766 @@
           newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
               document.getElementById('updateBanner').classList.add('show');
+            }
+          });
+        });
+        if (navigator.onLine) swRegistration.update().catch(() => {});
+      } catch (e) {}
+    }
+
+    updateNetStatus();
+    window.addEventListener('online', () => {
+      updateNetStatus();
+      if (swRegistration) swRegistration.update().catch(() => {});
+      autoPullIfConfigured();
+    });
+    window.addEventListener('offline', updateNetStatus);
+
+    const savedLessons = JSON.parse(localStorage.getItem('ivrit_lessons') || '{}');
+    lessons = { 1: FALLBACK_LESSON, ...savedLessons };
+
+    for (let i = 1; i <= 20; i++) {
+      const num = String(i).padStart(2, '0');
+      try {
+        const res = await fetch(`./data/licao-${num}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          const lid = Number(data.licao_id || i);
+          if (!savedLessons[lid]) lessons[lid] = data;
+        }
+      } catch (e) {}
+    }
+    localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+
+    document.getElementById('ghToken').value = localStorage.getItem('ivrit_gh_token') || '';
+    document.getElementById('ghGistId').value = localStorage.getItem('ivrit_gh_gist') || '';
+    document.getElementById('geminiApiKey').value = localStorage.getItem('ivrit_gemini_key') || '';
+
+    let savedModel = localStorage.getItem('ivrit_gemini_model') || DEFAULT_MODEL;
+    if (savedModel === 'gemini-2.5-flash') {
+      savedModel = DEFAULT_MODEL;
+      localStorage.setItem('ivrit_gemini_model', savedModel);
+    }
+    document.getElementById('geminiModel').value = savedModel;
+
+    document.getElementById('guideScriptSelect').onchange = drawGuide;
+    document.getElementById('dictationInput').addEventListener('input', updateDictationPreview);
+
+    buildKeyboard();
+    setupCanvas();
+    populateLessonSelect();
+    const ids = Object.keys(lessons).map(Number).sort((a, b) => a - b);
+    loadLesson(ids[0] || 1);
+
+    // Auto-Sync silencioso ao abrir o app com internet
+    autoPullIfConfigured();
+  }
+
+  function showSyncBadge(text, isError = false) {
+    const b = document.getElementById('syncBadge');
+    b.style.display = 'inline-block';
+    b.textContent = text;
+    b.style.background = isError ? '#991b1b' : '#065f46';
+    b.style.color = isError ? '#fecaca' : '#a7f3d0';
+  }
+
+  async function autoPullIfConfigured() {
+    const token = localStorage.getItem('ivrit_gh_token') || '';
+    const gistId = localStorage.getItem('ivrit_gh_gist') || '';
+    if (!navigator.onLine || !token || !gistId) return;
+    await syncPull(true);
+  }
+
+  async function autoPushIfConfigured() {
+    const token = localStorage.getItem('ivrit_gh_token') || '';
+    const gistId = localStorage.getItem('ivrit_gh_gist') || '';
+    if (!navigator.onLine || !token || !gistId) return;
+    await syncPush(true);
+  }
+
+  async function checkAndForceUpdate() {
+    const status = document.getElementById('updateStatus');
+    if (!navigator.onLine) {
+      status.textContent = '⚠️ Você está offline. Conecte-se à internet para verificar atualizações.';
+      return;
+    }
+    status.textContent = '⏳ Verificando nova versão no GitHub...';
+    await forceAppUpdate();
+  }
+
+  async function forceAppUpdate() {
+    try {
+      if (swRegistration) await swRegistration.update();
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      window.location.reload(true);
+    } catch (e) {
+      window.location.reload();
+    }
+  }
+
+  function updateNetStatus() {
+    const el = document.getElementById('netStatus');
+    if (navigator.onLine) {
+      el.textContent = 'Online';
+      el.classList.remove('offline');
+    } else {
+      el.textContent = 'Offline (Cache Ativo)';
+      el.classList.add('offline');
+    }
+  }
+
+  function stripNikud(str) {
+    return (str || '').replace(/[\u0591-\u05C7]/g, '');
+  }
+
+  function populateLessonSelect() {
+    const sel = document.getElementById('lessonSelect');
+    sel.innerHTML = '';
+    const sorted = Object.values(lessons).sort((a, b) => Number(a.licao_id) - Number(b.licao_id));
+    sorted.forEach(l => {
+      const done = progress._completed.includes(Number(l.licao_id)) ? ' ✅' : '';
+      const opt = document.createElement('option');
+      opt.value = l.licao_id;
+      opt.textContent = `Lição ${l.licao_id}: ${l.titulo}${done}`;
+      sel.appendChild(opt);
+    });
+    sel.value = currentLessonId;
+    sel.onchange = (e) => loadLesson(Number(e.target.value));
+  }
+
+  function updateLessonStatusUI() {
+    const isDone = progress._completed.includes(Number(currentLessonId));
+    document.getElementById('lessonStatusText').textContent = isDone
+      ? '✅ Lição concluída (pode refazer quando quiser)'
+      : 'Em andamento';
+    document.getElementById('completeAndNextBtn').textContent = isDone
+      ? '➡️ Próxima Lição'
+      : '✅ Concluir Lição';
+  }
+
+  function redoCurrentLesson() {
+    cardIndex = 0;
+    renderCard();
+    pickDictationWord();
+    document.getElementById('lessonStatusText').textContent = '🔄 Reiniciada do Card 1';
+  }
+
+  function completeCurrentLesson() {
+    const id = Number(currentLessonId);
+    if (!progress._completed.includes(id)) {
+      progress._completed.push(id);
+      localStorage.setItem('ivrit_progress', JSON.stringify(progress));
+      autoPushIfConfigured();
+    }
+    populateLessonSelect();
+
+    const ids = Object.keys(lessons).map(Number).sort((a, b) => a - b);
+    const nextId = ids.find(x => x > id);
+    if (nextId) {
+      loadLesson(nextId);
+    } else {
+      updateLessonStatusUI();
+      if (navigator.onLine && localStorage.getItem('ivrit_gemini_key')) {
+        document.querySelector('[data-tab="dados"]').click();
+        generateNextLessonWithAI();
+      } else {
+        document.querySelector('[data-tab="dados"]').click();
+        document.getElementById('aiStatus').textContent = 'Cole sua chave Gemini acima para gerar a próxima lição automaticamente.';
+      }
+    }
+  }
+
+  function stopDialogPlayback() {
+    isPlayingDialog = false;
+    window.speechSynthesis.cancel();
+    const btn = document.getElementById('playAllDialogBtn');
+    if (btn) btn.textContent = '▶️ Ouvir Tudo';
+    document.querySelectorAll('.dialog-line').forEach(el => el.style.background = '');
+  }
+
+  function loadLesson(id) {
+    stopDialogPlayback();
+    currentLessonId = Number(id);
+    cardIndex = 0;
+    document.getElementById('lessonSelect').value = currentLessonId;
+    updateLessonStatusUI();
+    renderCard();
+    renderDialog();
+    populateWritingOptions();
+    pickDictationWord();
+  }
+
+  function speakHebrew(text) {
+    stopDialogPlayback();
+    if (!text || !('speechSynthesis' in window)) return;
+    const utter = new SpeechSynthesisUtterance(stripNikud(text));
+    utter.lang = 'he-IL';
+    utter.rate = slowSpeech ? 0.65 : 0.95;
+    const heVoice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().includes('he'));
+    if (heVoice) utter.voice = heVoice;
+    window.speechSynthesis.speak(utter);
+  }
+
+  // --- FLASHCARDS ---
+  function renderCard() {
+    const l = lessons[currentLessonId];
+    if (!l || !l.flashcards || !l.flashcards.length) return;
+    const total = l.flashcards.length;
+    const idx = ((cardIndex % total) + total) % total;
+    cardIndex = idx;
+    const c = l.flashcards[idx];
+
+    document.getElementById('cardCounter').textContent = `Card ${idx + 1} de ${total}`;
+    document.getElementById('cardProgressFill').style.width = `${((idx + 1) / total) * 100}%`;
+
+    const wordText = showNikud ? c.hebraico_nikud : c.hebraico_limpo;
+    document.getElementById('cardHebrew').textContent = wordText;
+    document.getElementById('cardHebrewCursive').textContent = wordText;
+    document.getElementById('cardTranslit').textContent = c.transliteracao;
+    document.getElementById('cardPt').textContent = c.portugues;
+
+    const exText = showNikud ? (c.exemplo_frase_nikud || '') : stripNikud(c.exemplo_frase_nikud || '');
+    document.getElementById('cardExHe').textContent = exText;
+    document.getElementById('cardExHeCursive').textContent = exText;
+    document.getElementById('cardExPt').textContent = c.exemplo_traducao || '';
+    document.getElementById('speakPhraseBtn').style.display = exText ? 'inline-block' : 'none';
+
+    document.getElementById('cardBack').style.display = 'none';
+    document.getElementById('cardHint').style.display = 'block';
+  }
+
+  function nextCard() {
+    const total = lessons[currentLessonId].flashcards.length;
+    cardIndex = (cardIndex + 1) % total;
+    renderCard();
+  }
+
+  function prevCard() {
+    const total = lessons[currentLessonId].flashcards.length;
+    cardIndex = (cardIndex - 1 + total) % total;
+    renderCard();
+  }
+
+  document.getElementById('flashcardBox').onclick = () => {
+    const back = document.getElementById('cardBack');
+    const hint = document.getElementById('cardHint');
+    if (back.style.display === 'none') {
+      back.style.display = 'block';
+      hint.style.display = 'none';
+      speakHebrew(lessons[currentLessonId].flashcards[cardIndex].hebraico_limpo);
+    } else {
+      back.style.display = 'none';
+      hint.style.display = 'block';
+    }
+  };
+
+  document.getElementById('speakCardBtn').onclick = () => {
+    speakHebrew(lessons[currentLessonId].flashcards[cardIndex].hebraico_limpo);
+  };
+
+  document.getElementById('speakPhraseBtn').onclick = () => {
+    const c = lessons[currentLessonId].flashcards[cardIndex];
+    speakHebrew(c.exemplo_frase_nikud || '');
+  };
+
+  function rateCard(level) {
+    const c = lessons[currentLessonId].flashcards[cardIndex];
+    progress[c.id] = { level, updated: Date.now() };
+    localStorage.setItem('ivrit_progress', JSON.stringify(progress));
+    nextCard();
+  }
+
+  // --- DIÁLOGO ---
+  function renderDialog() {
+    const box = document.getElementById('dialogContainer');
+    const lines = (lessons[currentLessonId] && lessons[currentLessonId].dialogo) || [];
+    box.innerHTML = lines.map((line) => {
+      const txt = showNikud ? line.hebraico_nikud : line.hebraico_limpo;
+      return `
+      <div class="dialog-line">
+        <div>
+          <div class="dual-script-inline">
+            <div class="hebrew hebrew-md">${txt}</div>
+            <div class="hebrew-cursive hebrew-cursive-md">${txt}</div>
+          </div>
+          <div style="color:#60a5fa; font-size:0.9rem;">${line.transliteracao}</div>
+          <div class="muted"><strong>${line.falante}:</strong> ${line.portugues}</div>
+        </div>
+        <button onclick="speakHebrew('${line.hebraico_limpo.replace(/'/g, "\\'")}')">🔊</button>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('playAllDialogBtn').onclick = () => {
+    if (isPlayingDialog) { stopDialogPlayback(); return; }
+    const lines = (lessons[currentLessonId] && lessons[currentLessonId].dialogo) || [];
+    if (!lines.length || !('speechSynthesis' in window)) return;
+    isPlayingDialog = true;
+    document.getElementById('playAllDialogBtn').textContent = '⏹️ Parar';
+    let idx = 0;
+
+    function playNextLine() {
+      if (!isPlayingDialog || idx >= lines.length) { stopDialogPlayback(); return; }
+      const lineEls = document.querySelectorAll('.dialog-line');
+      lineEls.forEach(el => el.style.background = '');
+      if (lineEls[idx]) lineEls[idx].style.background = 'rgba(59, 130, 246, 0.18)';
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(stripNikud(lines[idx].hebraico_limpo));
+      utter.lang = 'he-IL';
+      utter.rate = slowSpeech ? 0.65 : 0.95;
+      const heVoice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().includes('he'));
+      if (heVoice) utter.voice = heVoice;
+      utter.onend = () => { idx++; if (isPlayingDialog) setTimeout(playNextLine, 450); };
+      utter.onerror = () => stopDialogPlayback();
+      window.speechSynthesis.speak(utter);
+    }
+    playNextLine();
+  };
+
+  // --- CALIGRAFIA & CADERNO DIGITAL ---
+  let ctx, drawing = false;
+  function populateWritingOptions() {
+    const letras = (lessons[currentLessonId] && lessons[currentLessonId].letras_foco) || [];
+    const lSel = document.getElementById('letterSelect');
+    lSel.innerHTML = letras.map((l, i) => `<option value="${i}">${l.letra} — ${l.nome}</option>`).join('');
+    lSel.onchange = drawGuide;
+
+    const cards = (lessons[currentLessonId] && lessons[currentLessonId].flashcards) || [];
+    const wSel = document.getElementById('wordSelect');
+    wSel.innerHTML = cards.map((c, i) => `<option value="${i}">${c.hebraico_limpo} — ${c.portugues}</option>`).join('');
+    wSel.onchange = drawGuide;
+    drawGuide();
+  }
+
+  function setWriteMode(mode) {
+    writeMode = mode;
+    document.getElementById('modeLetterBtn').classList.toggle('active', mode === 'letter');
+    document.getElementById('modeWordBtn').classList.toggle('active', mode === 'word');
+    document.getElementById('modeFreeBtn').classList.toggle('active', mode === 'free');
+    document.getElementById('letterSelect').style.display = mode === 'letter' ? 'inline-block' : 'none';
+    document.getElementById('wordSelect').style.display = mode === 'word' ? 'inline-block' : 'none';
+    document.getElementById('guideScriptSelect').style.display = mode === 'free' ? 'none' : 'inline-block';
+    document.getElementById('speakWriteBtn').style.display = mode === 'word' ? 'inline-block' : 'none';
+    drawGuide();
+  }
+
+  document.getElementById('speakWriteBtn').onclick = () => {
+    const cards = (lessons[currentLessonId] && lessons[currentLessonId].flashcards) || [];
+    const item = cards[document.getElementById('wordSelect').value || 0];
+    if (item) speakHebrew(item.hebraico_limpo);
+  };
+
+  function setupCanvas() {
+    const canvas = document.getElementById('drawCanvas');
+    ctx = canvas.getContext('2d');
+    const getPos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: (t.clientX - r.left) * (canvas.width / r.width), y: (t.clientY - r.top) * (canvas.height / r.height) };
+    };
+    const start = (e) => { drawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); e.preventDefault(); };
+    const move = (e) => {
+      if (!drawing) return;
+      const p = getPos(e);
+      ctx.lineWidth = writeMode === 'free' ? 4 : 6;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      e.preventDefault();
+    };
+    const end = () => { drawing = false; };
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start); canvas.addEventListener('touchmove', move); window.addEventListener('touchend', end);
+  }
+
+  function drawNotebookLines(canvas) {
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    ctx.lineWidth = 1;
+    [70, 130, 190].forEach(y => {
+      ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(canvas.width - 20, y); ctx.stroke();
+    });
+  }
+
+  function drawGuide() {
+    const canvas = document.getElementById('drawCanvas');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const info = document.getElementById('letterGuideInfo');
+    const scriptMode = document.getElementById('guideScriptSelect').value;
+
+    const PRINT_FONT = '"Noto Sans Hebrew", Arial, sans-serif';
+    const CURSIVE_FONT = '"Gveret Levin", "Dana Yad", "Playpen Sans Hebrew", "Amatic SC", cursive';
+
+    if (writeMode === 'letter') {
+      const letras = (lessons[currentLessonId] && lessons[currentLessonId].letras_foco) || [];
+      const item = letras[document.getElementById('letterSelect').value || 0];
+      if (!item) return;
+      info.textContent = `Som: ${item.som} | Dica: ${item.dica_escrita}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (scriptMode === 'both') {
+        ctx.font = `120px ${PRINT_FONT}`;
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.fillText(item.letra, canvas.width * 0.68, canvas.height / 2);
+
+        ctx.font = `130px ${CURSIVE_FONT}`;
+        ctx.fillStyle = 'rgba(252, 211, 77, 0.25)';
+        ctx.fillText(item.letra, canvas.width * 0.32, canvas.height / 2);
+
+        ctx.font = '13px sans-serif';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+        ctx.fillText('Imprensa (Dfus)', canvas.width * 0.68, 28);
+        ctx.fillStyle = 'rgba(252, 211, 77, 0.75)';
+        ctx.fillText('Cursiva (Ktav)', canvas.width * 0.32, 28);
+      } else {
+        ctx.font = `160px ${scriptMode === 'cursive' ? CURSIVE_FONT : PRINT_FONT}`;
+        ctx.fillStyle = scriptMode === 'cursive' ? 'rgba(252, 211, 77, 0.24)' : 'rgba(148, 163, 184, 0.20)';
+        ctx.fillText(item.letra, canvas.width / 2, canvas.height / 2);
+      }
+    } else if (writeMode === 'word') {
+      const cards = (lessons[currentLessonId] && lessons[currentLessonId].flashcards) || [];
+      const item = cards[document.getElementById('wordSelect').value || 0];
+      if (!item) return;
+      const word = showNikud ? item.hebraico_nikud : item.hebraico_limpo;
+      info.textContent = `${item.transliteracao} — "${item.portugues}"`;
+      drawNotebookLines(canvas);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (scriptMode === 'both') {
+        ctx.font = `76px ${PRINT_FONT}`;
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.fillText(word, canvas.width / 2, 95);
+        ctx.font = `86px ${CURSIVE_FONT}`;
+        ctx.fillStyle = 'rgba(252, 211, 77, 0.25)';
+        ctx.fillText(word, canvas.width / 2, 185);
+      } else {
+        ctx.font = `96px ${scriptMode === 'cursive' ? CURSIVE_FONT : PRINT_FONT}`;
+        ctx.fillStyle = scriptMode === 'cursive' ? 'rgba(252, 211, 77, 0.24)' : 'rgba(148, 163, 184, 0.20)';
+        ctx.fillText(word, canvas.width / 2, canvas.height / 2);
+      }
+    } else {
+      info.textContent = 'Caderno digital livre: pratique palavras e frases da direita para a esquerda sem papel.';
+      drawNotebookLines(canvas);
+    }
+  }
+
+  function clearCanvas() { drawGuide(); }
+
+  function downloadDrawing() {
+    const canvas = document.getElementById('drawCanvas');
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `ivrit-licao-${currentLessonId}-escrita.png`;
+    a.click();
+  }
+
+  // --- DITADO & TECLADO VIRTUAL (DUPLA GRAFIA) ---
+  function buildKeyboard() {
+    const keys = [
+      { k: 'א' }, { k: 'ב' }, { k: 'ג' }, { k: 'ד' }, { k: 'ה' }, { k: 'ו' }, { k: 'ז' }, { k: 'ח' }, { k: 'ט' },
+      { k: 'י' }, { k: 'כ' }, { k: 'ך', s: true }, { k: 'ל' }, { k: 'מ' }, { k: 'ם', s: true }, { k: 'נ' }, { k: 'ן', s: true }, { k: 'ס' },
+      { k: 'ע' }, { k: 'פ' }, { k: 'ף', s: true }, { k: 'צ' }, { k: 'ץ', s: true }, { k: 'ק' }, { k: 'ר' }, { k: 'ש' }, { k: 'ת' }
+    ];
+    const container = document.getElementById('hebrewKeyboard');
+    keys.forEach(item => {
+      const b = document.createElement('button');
+      if (item.s) b.className = 'sofit';
+      b.innerHTML = `<span class="k-print">${item.k}</span><span class="k-curs">${item.k}</span>`;
+      b.onclick = () => {
+        document.getElementById('dictationInput').value += item.k;
+        updateDictationPreview();
+      };
+      container.appendChild(b);
+    });
+
+    const space = document.createElement('button');
+    space.textContent = 'Espaço'; space.className = 'kbd-action'; space.style.gridColumn = 'span 3';
+    space.onclick = () => {
+      document.getElementById('dictationInput').value += ' ';
+      updateDictationPreview();
+    };
+
+    const del = document.createElement('button');
+    del.textContent = '⌫ Apagar'; del.className = 'kbd-action'; del.style.gridColumn = 'span 3';
+    del.onclick = () => {
+      const inp = document.getElementById('dictationInput');
+      inp.value = inp.value.slice(0, -1);
+      updateDictationPreview();
+    };
+
+    const clearAll = document.createElement('button');
+    clearAll.textContent = '🗑️ Limpar Tudo'; clearAll.className = 'kbd-action danger-outline'; clearAll.style.gridColumn = 'span 3';
+    clearAll.onclick = () => {
+      document.getElementById('dictationInput').value = '';
+      document.getElementById('dictationFeedback').textContent = '';
+      updateDictationPreview();
+    };
+
+    container.appendChild(space);
+    container.appendChild(del);
+    container.appendChild(clearAll);
+  }
+
+  function updateDictationPreview() {
+    document.getElementById('dictationCursivePreview').textContent =
+      document.getElementById('dictationInput').value;
+  }
+
+  function pickDictationWord() {
+    const cards = (lessons[currentLessonId] && lessons[currentLessonId].flashcards) || [];
+    dictationTarget = cards[Math.floor(Math.random() * cards.length)];
+    document.getElementById('dictationInput').value = '';
+    document.getElementById('dictationFeedback').textContent = '';
+    updateDictationPreview();
+  }
+
+  document.getElementById('dictationPlayBtn').onclick = () => {
+    if (dictationTarget) speakHebrew(dictationTarget.hebraico_limpo);
+  };
+
+  function checkDictation() {
+    if (!dictationTarget) return;
+    const typed = document.getElementById('dictationInput').value.trim();
+    const expected = dictationTarget.hebraico_limpo.trim();
+    const fb = document.getElementById('dictationFeedback');
+    if (typed === expected) {
+      fb.style.color = '#6ee7b7';
+      fb.textContent = `✅ Exato! "${dictationTarget.hebraico_nikud}" (${dictationTarget.portugues})`;
+      setTimeout(pickDictationWord, 2200);
+    } else {
+      fb.style.color = '#fca5a5';
+      fb.textContent = `❌ Você escreveu "${typed}". Tente ouvir novamente!`;
+    }
+  }
+
+  // --- CONTROLES ---
+  document.getElementById('toggleNikudBtn').onclick = (e) => {
+    showNikud = !showNikud;
+    e.target.textContent = showNikud ? '👁️ Com Nikud' : '🇮🇱 Israel Real (Sem Nikud)';
+    renderCard();
+    renderDialog();
+    drawGuide();
+  };
+
+  document.getElementById('slowAudioBtn').onclick = (e) => {
+    slowSpeech = !slowSpeech;
+    e.target.style.borderColor = slowSpeech ? '#f59e0b' : '#334155';
+  };
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      stopDialogPlayback();
+      document.querySelectorAll('.tab-btn, .panel').forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    };
+  });
+
+  // --- GERADOR AUTOMÁTICO VIA API GEMINI ---
+  async function generateNextLessonWithAI() {
+    const apiKey = document.getElementById('geminiApiKey').value.trim();
+    const model = (document.getElementById('geminiModel').value.trim() || DEFAULT_MODEL);
+    const customTopic = document.getElementById('customTopicInput').value.trim();
+    const status = document.getElementById('aiStatus');
+    const btn = document.getElementById('generateNextBtn');
+
+    if (!apiKey) {
+      status.textContent = '⚠️ Cole sua chave Gemini gratuita no campo acima.';
+      return;
+    }
+    if (!navigator.onLine) {
+      status.textContent = '⚠️ Conecte-se à internet apenas para gerar a nova lição (depois ela fica offline).';
+      return;
+    }
+
+    localStorage.setItem('ivrit_gemini_key', apiKey);
+    localStorage.setItem('ivrit_gemini_model', model);
+
+    const ids = Object.keys(lessons).map(Number);
+    const nextId = Math.max(0, ...ids) + 1;
+    const learnedLetters = [...new Set(Object.values(lessons).flatMap(l => (l.letras_foco || []).map(x => x.letra)))];
+    const learnedWords = [...new Set(Object.values(lessons).flatMap(l => (l.flashcards || []).map(c => c.hebraico_limpo)))];
+    const prefix = `L${String(nextId).padStart(2, '0')}`;
+
+    const prompt = `Você é um tutor nativo de Hebraico Moderno ensinando um aluno brasileiro (gênero masculino).
+Gere a Lição ${nextId} ${customTopic ? `com o tema "${customTopic}"` : 'seguindo progressão lógica do A0 ao B2'}.
+Letras já estudadas: ${learnedLetters.join(', ') || 'nenhuma'}.
+Palavras já vistas (evite repetir como foco principal): ${learnedWords.slice(-60).join(', ')}.
+
+Responda EXCLUSIVAMENTE com um JSON válido (sem markdown, sem crases, sem texto antes ou depois) neste schema:
+{
+  "licao_id": ${nextId},
+  "titulo": "Título curto em português",
+  "nivel": "${nextId <= 10 ? 'A0' : nextId <= 20 ? 'A1' : 'A2'}",
+  "letras_foco": [
+    { "letra": "ב", "nome": "Bet", "som": "B/V", "sofit": null, "dica_escrita": "dica curta" }
+  ],
+  "flashcards": [
+    {
+      "id": "${prefix}_01",
+      "hebraico_nikud": "palavra com nikud",
+      "hebraico_limpo": "palavra sem nikud",
+      "transliteracao": "fonética em PT com tônica em MAIÚSCULAS",
+      "portugues": "tradução natural",
+      "exemplo_frase_nikud": "frase curta com nikud",
+      "exemplo_traducao": "tradução da frase"
+    }
+  ],
+  "dialogo": [
+    {
+      "falante": "A",
+      "hebraico_nikud": "fala com nikud",
+      "hebraico_limpo": "fala sem nikud",
+      "transliteracao": "fonética",
+      "portugues": "tradução"
+    }
+  ]
+}
+Inclua 2 a 3 letras em letras_foco, 6 a 8 itens em flashcards e 4 a 6 linhas em dialogo.`;
+
+    btn.disabled = true;
+    status.textContent = `⏳ Gerando Lição ${nextId} com ${model}...`;
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error((data.error && data.error.message) || 'Erro na API');
+
+      const rawText = data.candidates[0].content.parts[0].text;
+      const cleanText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+      const newLesson = JSON.parse(cleanText);
+      newLesson.licao_id = nextId;
+
+      lessons[nextId] = newLesson;
+      localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+      document.getElementById('customTopicInput').value = '';
+      populateLessonSelect();
+      loadLesson(nextId);
+      status.textContent = `✅ Lição ${nextId} ("${newLesson.titulo}") criada e salva offline!`;
+      autoPushIfConfigured();
+      document.querySelector('[data-tab="flashcards"]').click();
+    } catch (err) {
+      status.textContent = `❌ Erro ao gerar: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function importLessonJson() {
+    try {
+      const obj = JSON.parse(document.getElementById('jsonImportArea').value);
+      if (!obj.licao_id || !obj.flashcards) throw new Error('JSON inválido');
+      lessons[obj.licao_id] = obj;
+      localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+      populateLessonSelect();
+      loadLesson(obj.licao_id);
+      document.getElementById('jsonImportArea').value = '';
+      autoPushIfConfigured();
+      alert(`Lição ${obj.licao_id} salva com sucesso para uso offline!`);
+    } catch (err) {
+      alert('Erro ao ler JSON: verifique se copiou o bloco completo sem texto extra.');
+    }
+  }
+
+  // --- SINCRONIZAÇÃO COM GITHUB GIST (MANUAL + AUTO-SYNC) ---
+  async function syncPush(silent = false) {
+    const token = document.getElementById('ghToken').value.trim();
+    const gistId = document.getElementById('ghGistId').value.trim();
+    const status = document.getElementById('syncStatus');
+    if (!token) {
+      if (!silent) alert('Informe seu GitHub Token.');
+      return;
+    }
+    localStorage.setItem('ivrit_gh_token', token);
+    if (!silent) status.textContent = 'Enviando para o GitHub Gist...';
+
+    const payload = {
+      description: 'Ivrit AI - Backup de Progresso e Lições',
+      public: false,
+      files: { 'ivrit-sync.json': { content: JSON.stringify({ progress, lessons }) } }
+    };
+
+    const url = gistId ? `https://api.github.com/gists/${gistId}` : 'https://api.github.com/gists';
+    const method = gistId ? 'PATCH' : 'POST';
+
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('ghGistId').value = data.id;
+        localStorage.setItem('ivrit_gh_gist', data.id);
+        const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        status.textContent = `✅ Sincronizado às ${hora}! Gist ID: ${data.id}`;
+        showSyncBadge(`Sync ${hora}`);
+      } else {
+        if (!silent) status.textContent = `❌ Erro: ${data.message}`;
+        showSyncBadge('Erro Sync', true);
+      }
+    } catch (e) {
+      if (!silent) status.textContent = `❌ Erro de conexão ao enviar.`;
+      showSyncBadge('Erro Sync', true);
+    }
+  }
+
+  async function syncPull(silent = false) {
+    const token = document.getElementById('ghToken').value.trim();
+    const gistId = document.getElementById('ghGistId').value.trim();
+    const status = document.getElementById('syncStatus');
+    if (!token || !gistId) {
+      if (!silent) alert('Informe Token e Gist ID.');
+      return;
+    }
+    localStorage.setItem('ivrit_gh_token', token);
+    localStorage.setItem('ivrit_gh_gist', gistId);
+    if (!silent) status.textContent = 'Baixando progresso...';
+
+    try {
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+        headers: { Authorization: `token ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.files['ivrit-sync.json']) {
+        const parsed = JSON.parse(data.files['ivrit-sync.json'].content);
+        const remoteProgress = parsed.progress || {};
+        const mergedCompleted = [...new Set([...(progress._completed || []), ...(remoteProgress._completed || [])])];
+        progress = { ...remoteProgress, ...progress, _completed: mergedCompleted };
+        lessons = { ...(parsed.lessons || {}), ...lessons };
+        localStorage.setItem('ivrit_progress', JSON.stringify(progress));
+        localStorage.setItem('ivrit_lessons', JSON.stringify(lessons));
+        populateLessonSelect();
+        updateLessonStatusUI();
+        renderCard();
+        renderDialog();
+        const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        status.textContent = `✅ Sincronizado às ${hora}!`;
+        showSyncBadge(`Sync ${hora}`);
+      } else {
+        if (!silent) status.textContent = '❌ Não foi possível ler o Gist.';
+        showSyncBadge('Erro Sync', true);
+      }
+    } catch (e) {
+      if (!silent) status.textContent = '❌ Erro de conexão ao baixar.';
+      showSyncBadge('Erro Sync', true);
+    }
+  }
+
+  window.speechSynthesis.onvoiceschanged = () => {};
+  init();
+</script>
+</body>
+</html>
